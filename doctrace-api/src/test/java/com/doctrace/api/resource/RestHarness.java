@@ -29,7 +29,7 @@ import org.jboss.resteasy.spi.Dispatcher;
  * The REST layer on RESTEasy's in-memory dispatcher (the runtime WildFly uses), with the
  * real services, throwaway keys in a temporary folder, and the test identity filter.
  */
-final class RestHarness implements AutoCloseable {
+public final class RestHarness implements AutoCloseable {
 
     static final UserId PUBLISHER = new UserId("publisher-1");
     static final UserId READER = new UserId("reader-a");
@@ -68,7 +68,7 @@ final class RestHarness implements AutoCloseable {
     }
 
     /** Writes a throwaway PKCS12 keystore and its password file, and returns the matching properties. */
-    static Map<String, String> keystoreProperties(Path dir) {
+    public static Map<String, String> keystoreProperties(Path dir) {
         try {
             SecureRandom random = new SecureRandom();
             char[] password = "throwaway-test-password".toCharArray();
