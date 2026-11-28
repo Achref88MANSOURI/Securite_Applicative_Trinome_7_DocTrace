@@ -51,10 +51,19 @@ class CanonicalDistributionEncodingTest {
     }
 
     @Test
-    void nanosecondsAreAuthenticatedToo() {
+    void millisecondsAreAuthenticated() {
         assertFalse(Arrays.equals(
                 CanonicalDistributionEncoding.encode(start("reader-a", T0)),
-                CanonicalDistributionEncoding.encode(start("reader-a", T0.plusNanos(1)))));
+                CanonicalDistributionEncoding.encode(start("reader-a", T0.plusMillis(1)))));
+    }
+
+    @Test
+    void subMillisecondDifferencesAreRoundedAwaySoADatabaseRoundTripKeepsTheEncoding() {
+        // A database keeping microseconds returns .123456 for a value written as .123456789;
+        // both are rounded to .123 when the record is created, so the encoding is unchanged.
+        assertArrayEquals(
+                CanonicalDistributionEncoding.encode(start("reader-a", T0.plusNanos(123_456_789))),
+                CanonicalDistributionEncoding.encode(start("reader-a", T0.plusNanos(123_456_000))));
     }
 
     @Test

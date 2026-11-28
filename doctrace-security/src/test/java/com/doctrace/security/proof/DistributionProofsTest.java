@@ -77,7 +77,7 @@ class DistributionProofsTest {
                 "recipient", r -> new DistributionRecord(r.distributionId(), r.documentId(), r.versionId(),
                         new UserId("reader-b"), r.issuedAt(), r.state(), r.stateChangedAt(), r.finalSha256(), r.failureReason()),
                 "issuedAt", r -> new DistributionRecord(r.distributionId(), r.documentId(), r.versionId(),
-                        r.recipient(), r.issuedAt().minusNanos(1), r.state(), r.stateChangedAt(), r.finalSha256(), r.failureReason()),
+                        r.recipient(), r.issuedAt().minusMillis(1), r.state(), r.stateChangedAt(), r.finalSha256(), r.failureReason()),
                 "state", r -> new DistributionRecord(r.distributionId(), r.documentId(), r.versionId(),
                         r.recipient(), r.issuedAt(), DistributionState.EMITTED, r.stateChangedAt(), r.finalSha256(), null),
                 "stateChangedAt", r -> new DistributionRecord(r.distributionId(), r.documentId(), r.versionId(),

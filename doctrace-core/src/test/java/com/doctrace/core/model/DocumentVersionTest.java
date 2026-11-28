@@ -15,10 +15,11 @@ class DocumentVersionTest {
 
     private static final Sha256Digest SHA = new Sha256Digest(new byte[32]);
     private static final Instant NOW = Instant.parse("2026-11-28T10:00:00Z");
+    private static final ConfidentialityLevel LEVEL = new ConfidentialityLevel(2);
 
     private static DocumentVersion withSize(long size) {
         return new DocumentVersion(DocumentId.random(), VersionId.random(), new UserId("publisher-1"),
-                DocumentFormat.PDF, size, SHA, NOW);
+                DocumentFormat.PDF, size, SHA, LEVEL, NOW);
     }
 
     @Test
@@ -36,11 +37,13 @@ class DocumentVersionTest {
     @Test
     void rejectsMissingFields() {
         assertThrows(InvalidInputException.class, () -> new DocumentVersion(null, VersionId.random(),
-                new UserId("p"), DocumentFormat.PDF, 1, SHA, NOW));
+                new UserId("p"), DocumentFormat.PDF, 1, SHA, LEVEL, NOW));
         assertThrows(InvalidInputException.class, () -> new DocumentVersion(DocumentId.random(), VersionId.random(),
-                new UserId("p"), DocumentFormat.PDF, 1, null, NOW));
+                new UserId("p"), DocumentFormat.PDF, 1, null, LEVEL, NOW));
         assertThrows(InvalidInputException.class, () -> new DocumentVersion(DocumentId.random(), VersionId.random(),
-                null, DocumentFormat.PDF, 1, SHA, NOW));
+                null, DocumentFormat.PDF, 1, SHA, LEVEL, NOW));
+        assertThrows(InvalidInputException.class, () -> new DocumentVersion(DocumentId.random(), VersionId.random(),
+                new UserId("p"), DocumentFormat.PDF, 1, SHA, null, NOW));
     }
 
     @Test

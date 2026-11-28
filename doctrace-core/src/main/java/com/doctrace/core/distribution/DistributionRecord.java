@@ -8,10 +8,14 @@ import com.doctrace.core.id.UserId;
 import com.doctrace.core.id.VersionId;
 import com.doctrace.core.model.Sha256Digest;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 
 /**
  * The facts about one issued copy (SR-13). Immutable: each state change returns a new
  * record, and the security module authenticates every new record (SR-14).
+ *
+ * <p>Both timestamps are rounded down to the millisecond on creation, so a record read
+ * back from a database that keeps milliseconds or better still matches its tag.
  *
  * @param issuedAt       when the distribution identifier was assigned (UTC)
  * @param stateChangedAt when the current state was entered (UTC)
@@ -37,6 +41,8 @@ public record DistributionRecord(
         require(issuedAt, "issuedAt");
         require(state, "state");
         require(stateChangedAt, "stateChangedAt");
+        issuedAt = issuedAt.truncatedTo(ChronoUnit.MILLIS);
+        stateChangedAt = stateChangedAt.truncatedTo(ChronoUnit.MILLIS);
         if (stateChangedAt.isBefore(issuedAt)) {
             throw new InvalidInputException("stateChangedAt must not be before issuedAt");
         }
@@ -106,7 +112,7 @@ public record DistributionRecord(
         if (!state.canMoveTo(next)) {
             throw new InvalidStateTransitionException(state, next);
         }
-        if (at.isBefore(stateChangedAt)) {
+        if (at.truncatedTo(ChronoUnit.MILLIS).isBefore(stateChangedAt)) {
             throw new InvalidInputException("stateChangedAt must not go backwards");
         }
         return new DistributionRecord(distributionId, documentId, versionId, recipient,

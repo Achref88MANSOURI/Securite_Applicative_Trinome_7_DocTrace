@@ -14,6 +14,7 @@ import com.doctrace.core.id.CorrelationId;
 import com.doctrace.core.id.DocumentId;
 import com.doctrace.core.id.UserId;
 import com.doctrace.core.id.VersionId;
+import com.doctrace.core.model.ConfidentialityLevel;
 import com.doctrace.core.model.DocumentFormat;
 import com.doctrace.core.model.DocumentVersion;
 import com.doctrace.core.model.Sha256Digest;
@@ -29,7 +30,7 @@ class InMemoryStoresTest {
 
     private static DocumentVersion version(DocumentId id) {
         return new DocumentVersion(id, VersionId.random(), new UserId("publisher-1"), DocumentFormat.PDF, 10,
-                new Sha256Digest(new byte[32]), NOW);
+                new Sha256Digest(new byte[32]), new ConfidentialityLevel(1), NOW);
     }
 
     @Test

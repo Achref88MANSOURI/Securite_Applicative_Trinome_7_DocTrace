@@ -4,6 +4,7 @@ import com.doctrace.core.error.InvalidInputException;
 import com.doctrace.core.id.CorrelationId;
 import com.doctrace.core.id.UserId;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -11,7 +12,7 @@ import java.util.regex.Pattern;
 /**
  * One audit event with the fields SR-15 requires. There is no free-text field: the
  * optional detail is an upper-case code, so secrets or document content cannot end up
- * in the log (SR-09).
+ * in the log (SR-09). The timestamp is rounded down to the millisecond.
  *
  * @param actor    the user who acted, or {@code null} for an action of the system itself
  * @param objectId the document, version, distribution or investigation concerned
@@ -36,6 +37,7 @@ public record AuditEvent(
         require(objectId, "objectId");
         require(outcome, "outcome");
         require(correlationId, "correlationId");
+        occurredAt = occurredAt.truncatedTo(ChronoUnit.MILLIS);
         if (detail != null && !DETAIL.matcher(detail).matches()) {
             throw new InvalidInputException("detail must be an upper-case code of at most 64 characters");
         }

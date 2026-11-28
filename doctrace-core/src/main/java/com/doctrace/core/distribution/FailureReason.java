@@ -9,6 +9,8 @@ public enum FailureReason {
     ORIGINAL_DECRYPTION_FAILED,
     /** The original's SHA-256 differs from the published value (SR-10). */
     ORIGINAL_INTEGRITY_MISMATCH,
+    /** The original no longer passes admission (active content, malformed, encrypted...) (SR-05). */
+    ORIGINAL_NOT_ADMISSIBLE,
     /** The file holds a PNG eligible for steganography, which is not implemented yet (SR-12). */
     STEGANOGRAPHY_NOT_IMPLEMENTED,
     /** The file is outside the processing limits (pages, pixels, duration) (SR-06). */

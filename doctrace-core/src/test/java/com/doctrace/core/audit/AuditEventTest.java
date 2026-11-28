@@ -55,6 +55,14 @@ class AuditEventTest {
     }
 
     @Test
+    void timestampIsRoundedDownToTheMillisecond() {
+        AuditEvent e = AuditEvent.of(Instant.parse("2026-11-28T10:00:00.987654321Z"), AuditEventType.DISTRIBUTION,
+                null, UUID.randomUUID(), AuditOutcome.SUCCESS, CorrelationId.random(), null);
+
+        assertEquals(Instant.parse("2026-11-28T10:00:00.987Z"), e.occurredAt());
+    }
+
+    @Test
     void eachEventGetsItsOwnId() {
         assertNotEquals(withDetail(null).eventId(), withDetail(null).eventId());
     }

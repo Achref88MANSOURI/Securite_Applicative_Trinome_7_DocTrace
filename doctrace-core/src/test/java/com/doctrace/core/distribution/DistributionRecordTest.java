@@ -144,6 +144,28 @@ class DistributionRecordTest {
     }
 
     @Test
+    void timestampsAreRoundedDownToTheMillisecond() {
+        Instant precise = Instant.parse("2026-11-28T10:00:00.123456789Z");
+        DistributionRecord r = DistributionRecord.start(DistributionId.random(), DocumentId.random(),
+                VersionId.random(), new UserId("reader-a"), precise);
+
+        assertEquals(Instant.parse("2026-11-28T10:00:00.123Z"), r.issuedAt());
+        assertEquals(Instant.parse("2026-11-28T10:00:00.123Z"), r.stateChangedAt());
+
+        DistributionRecord prepared = r.prepared(FINAL, precise.plusNanos(999_999));
+        assertEquals(Instant.parse("2026-11-28T10:00:00.124Z"), prepared.stateChangedAt());
+    }
+
+    @Test
+    void aTransitionWithinTheSameMillisecondIsAllowed() {
+        Instant t = Instant.parse("2026-11-28T10:00:00.500900Z");
+        DistributionRecord r = DistributionRecord.start(DistributionId.random(), DocumentId.random(),
+                VersionId.random(), new UserId("reader-a"), t);
+
+        assertEquals(DistributionState.PREPARED, r.prepared(FINAL, t.minusNanos(500_000)).state());
+    }
+
+    @Test
     void differentCopiesAreNotTheSameDistribution() {
         assertFalse(fresh().sameDistributionAs(fresh()));
         assertFalse(fresh().sameDistributionAs(null));

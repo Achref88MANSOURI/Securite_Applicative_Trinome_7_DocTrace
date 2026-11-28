@@ -81,6 +81,17 @@ class KeyServiceTest {
     }
 
     @Test
+    void eachPurposeHasItsOwnKey() {
+        java.util.Set<String> macs = new java.util.HashSet<>();
+        for (KeyPurpose purpose : KeyPurpose.values()) {
+            macs.add(HexFormat.of().formatHex(keys.mac(purpose, "hmac-1", DATA)));
+        }
+
+        assertEquals(KeyPurpose.values().length, macs.size());
+        assertEquals(3, KeyPurpose.values().length);
+    }
+
+    @Test
     void macRefusesAnUnknownKeyId() {
         assertThrows(KeyUnavailableException.class, () -> keys.mac(KeyPurpose.DISTRIBUTION_PROOF, "hmac-2", DATA));
         assertThrows(KeyUnavailableException.class, () -> keys.mac(KeyPurpose.DISTRIBUTION_PROOF, null, DATA));

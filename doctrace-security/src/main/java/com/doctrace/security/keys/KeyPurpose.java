@@ -9,7 +9,13 @@ import java.nio.charset.StandardCharsets;
 public enum KeyPurpose {
 
     /** HMAC-SHA-256 over distribution records (SR-14). */
-    DISTRIBUTION_PROOF("DOCTRACE-HKDF-DISTRIBUTION-PROOF-v1");
+    DISTRIBUTION_PROOF("DOCTRACE-HKDF-DISTRIBUTION-PROOF-v1"),
+
+    /** Tag written inside the discreet watermark, so a forged mark can be detected (spec 5.9). */
+    WATERMARK_TAG("DOCTRACE-HKDF-WATERMARK-TAG-v1"),
+
+    /** Positions of the discreet watermark, different for every distribution (spec 5.8). */
+    WATERMARK_POSITIONS("DOCTRACE-HKDF-WATERMARK-POSITIONS-v1");
 
     private final String label;
 
