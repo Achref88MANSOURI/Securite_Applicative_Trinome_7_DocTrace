@@ -167,6 +167,23 @@ class AccessPolicyTest {
     }
 
     @Test
+    void onlyAnActivePublisherMayPublish() {
+        assertEquals(DenialReason.UNKNOWN_ACCOUNT, policy.decidePublication(OWNER).reason());
+
+        account(OWNER, Set.of(Role.PUBLISHER), 1, true);
+        assertTrue(policy.decidePublication(OWNER).allowed());
+
+        for (Role role : new Role[] {Role.ADMIN, Role.READER, Role.AUDITOR}) {
+            UserId user = new UserId("pub-" + role.name().toLowerCase());
+            account(user, Set.of(role), 9, true);
+            assertEquals(DenialReason.ROLE_NOT_ALLOWED, policy.decidePublication(user).reason());
+        }
+
+        account(OWNER, Set.of(Role.PUBLISHER), 1, false);
+        assertEquals(DenialReason.ACCOUNT_INACTIVE, policy.decidePublication(OWNER).reason());
+    }
+
+    @Test
     void insufficientClearanceIsRefused() {
         account(READER, Set.of(Role.READER), 1, true);
 

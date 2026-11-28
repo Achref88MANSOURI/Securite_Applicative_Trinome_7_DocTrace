@@ -37,6 +37,13 @@
             <artifactId>jakarta.jakartaee-api</artifactId>
             <scope>provided</scope>
         </dependency>
+
+        <!-- JAX-RS runtime for resource tests only; WildFly provides RESTEasy at run time -->
+        <dependency>
+            <groupId>org.jboss.resteasy</groupId>
+            <artifactId>resteasy-core</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>
@@ -46,6 +53,8 @@
                 <artifactId>maven-war-plugin</artifactId>
                 <configuration>
                     <failOnMissingWebXml>false</failOnMissingWebXml>
+                    <!-- WildFly supplies commons-logging to every deployment; a second copy can clash -->
+                    <packagingExcludes>WEB-INF/lib/commons-logging-*.jar</packagingExcludes>
                 </configuration>
             </plugin>
         </plugins>

@@ -49,6 +49,15 @@ public final class AccessPolicy {
      * An allowed decision carries no document.
      */
     public AccessDecision decideVerification(UserId caller) {
+        return decideRole(caller, Role.AUDITOR);
+    }
+
+    /** Publication of a new document (BF-04): an active account with the PUBLISHER role. */
+    public AccessDecision decidePublication(UserId caller) {
+        return decideRole(caller, Role.PUBLISHER);
+    }
+
+    private AccessDecision decideRole(UserId caller, Role required) {
         Optional<Account> account = caller == null ? Optional.empty() : accounts.find(caller);
         if (account.isEmpty()) {
             return AccessDecision.deny(DenialReason.UNKNOWN_ACCOUNT);
@@ -56,7 +65,7 @@ public final class AccessPolicy {
         if (!account.get().active()) {
             return AccessDecision.deny(DenialReason.ACCOUNT_INACTIVE);
         }
-        if (!account.get().hasRole(Role.AUDITOR)) {
+        if (!account.get().hasRole(required)) {
             return AccessDecision.deny(DenialReason.ROLE_NOT_ALLOWED);
         }
         return AccessDecision.allow(null);
