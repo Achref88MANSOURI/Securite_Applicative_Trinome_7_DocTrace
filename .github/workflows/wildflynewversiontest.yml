@@ -1,14 +1,7 @@
-
 name: WildFly Upgrade Compatibility
 
 on:
-  schedule:
-    # Every Monday at 06:00 UTC
-    - cron: '0 6 * * 1'
-
   workflow_dispatch:
-
-  # Also run immediately when the candidate version changes
   push:
     paths:
       - 'config/wildfly-latest-version.txt'
@@ -31,7 +24,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-
           CURRENT=$(tr -d '\r\n' < config/wildfly-current-version.txt)
           CANDIDATE=$(tr -d '\r\n' < config/wildfly-latest-version.txt)
 
@@ -67,10 +59,7 @@ jobs:
             echo "Skipping compatibility tests."
             echo "should_test=false" >> "$GITHUB_OUTPUT"
           fi
-
-         echo "candidate=$CANDIDATE" >> "$GITHUB_OUTPUT"
-
-
+          echo "candidate=$CANDIDATE" >> "$GITHUB_OUTPUT"
       - name: Configure Java 25
         if: steps.versions.outputs.should_test == 'true'
         uses: actions/setup-java@v6
