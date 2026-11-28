@@ -1,0 +1,216 @@
+
+name: WildFly Upgrade Compatibility
+
+on:
+  schedule:
+    # Every Monday at 06:00 UTC
+    - cron: '0 6 * * 1'
+
+  workflow_dispatch:
+
+  # Also run immediately when the candidate version changes
+  push:
+    paths:
+      - 'config/wildfly-latest-version.txt'
+
+permissions:
+  contents: read
+
+jobs:
+  wildfly-upgrade-test:
+    name: Test Candidate WildFly Version
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Check WildFly versions
+        id: versions
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          CURRENT=$(tr -d '\r\n' < config/wildfly-current-version.txt)
+          CANDIDATE=$(tr -d '\r\n' < config/wildfly-latest-version.txt)
+
+          echo "Current WildFly:   $CURRENT"
+          echo "Candidate WildFly: $CANDIDATE"
+
+          # Validate version strings
+          VERSION_REGEX='^[0-9]+(\.[0-9]+)*\.[A-Za-z0-9][A-Za-z0-9.-]*$'
+
+          if [[ ! "$CURRENT" =~ $VERSION_REGEX ]]; then
+            echo "Invalid current WildFly version."
+            exit 1
+          fi
+
+          if [[ ! "$CANDIDATE" =~ $VERSION_REGEX ]]; then
+            echo "Invalid candidate WildFly version."
+            exit 1
+          fi
+
+          
+          NEWEST=$(printf '%s\n' "$CURRENT" "$CANDIDATE" | sort -V | tail -n 1)
+
+          if [[ "$CANDIDATE" == "$CURRENT" ]]; then
+            echo "Candidate is already the current version."
+            echo "should_test=false" >> "$GITHUB_OUTPUT"
+
+          elif [[ "$NEWEST" == "$CANDIDATE" ]]; then
+            echo "A newer WildFly version was detected!"
+            echo "should_test=true" >> "$GITHUB_OUTPUT"
+
+          else
+            echo "Candidate is older than the current version."
+            echo "Skipping compatibility tests."
+            echo "should_test=false" >> "$GITHUB_OUTPUT"
+          fi
+
+         echo "candidate=$CANDIDATE" >> "$GITHUB_OUTPUT"
+
+
+      - name: Configure Java 25
+        if: steps.versions.outputs.should_test == 'true'
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+          
+      - name: Build and verify backend
+        if: steps.versions.outputs.should_test == 'true'
+        run: mvn -B -ntp clean verify
+
+# downlaod new wildfly
+      - name: Download candidate WildFly
+        if: steps.versions.outputs.should_test == 'true'
+        env:
+          WILDFLY_VERSION: ${{ steps.versions.outputs.candidate }}
+        run: |
+          set -euo pipefail
+
+          echo "Downloading WildFly $WILDFLY_VERSION..."
+
+          curl -fL --retry 3 \
+            "https://github.com/wildfly/wildfly/releases/download/${WILDFLY_VERSION}/wildfly-${WILDFLY_VERSION}.tar.gz" \
+            -o "$RUNNER_TEMP/wildfly.tar.gz"
+
+          tar -xzf "$RUNNER_TEMP/wildfly.tar.gz" \
+            -C "$RUNNER_TEMP"
+
+          echo "WildFly downloaded and extracted."
+
+
+      - name: Deploy and test on candidate WildFly
+        if: steps.versions.outputs.should_test == 'true'
+        env:
+          WILDFLY_VERSION: ${{ steps.versions.outputs.candidate }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          WILDFLY_HOME="$RUNNER_TEMP/wildfly-$WILDFLY_VERSION"
+          WAR="$GITHUB_WORKSPACE/doctrace-api/target/doctrace-api-0.1.0-SNAPSHOT.war"
+
+          if [[ ! -f "$WAR" ]]; then
+            echo "WAR artifact not found: $WAR"
+            exit 1
+          fi
+
+          echo "Starting WildFly $WILDFLY_VERSION..."
+
+          "$WILDFLY_HOME/bin/standalone.sh" \
+            -b 127.0.0.1 \
+            > "$RUNNER_TEMP/wildfly.log" 2>&1 &
+
+          WILDFLY_PID=$!
+
+          cleanup() {
+            "$WILDFLY_HOME/bin/jboss-cli.sh" \
+              --connect \
+              --command=":shutdown" \
+              >/dev/null 2>&1 || true
+
+            kill "$WILDFLY_PID" 2>/dev/null || true
+            wait "$WILDFLY_PID" 2>/dev/null || true
+          }
+
+          trap cleanup EXIT
+
+          # Wait for WildFly startup
+          echo "Waiting for WildFly..."
+
+          READY=false
+
+          for i in $(seq 1 60); do
+            if "$WILDFLY_HOME/bin/jboss-cli.sh" \
+                --connect \
+                --command=":read-attribute(name=server-state)" \
+                2>/dev/null | grep -q '"running"'; then
+
+              READY=true
+              break
+            fi
+
+            sleep 2
+          done
+
+          if [[ "$READY" != "true" ]]; then
+            echo "WildFly failed to start."
+            cat "$RUNNER_TEMP/wildfly.log"
+            exit 1
+          fi
+
+          echo "WildFly started successfully."
+
+          # Deploy application
+          echo "Deploying DocTrace WAR..."
+
+          "$WILDFLY_HOME/bin/jboss-cli.sh" \
+            --connect \
+            --command="deploy $WAR"
+
+          echo "WAR deployed successfully."
+
+          # Test application health endpoint
+          echo "Checking /api/health..."
+
+          RESPONSE=""
+
+          for i in $(seq 1 30); do
+            RESPONSE=$(curl -fsS \
+              http://127.0.0.1:8080/api/health \
+              2>/dev/null) || true
+
+            if echo "$RESPONSE" | grep -q '"status":"UP"'; then
+              break
+            fi
+
+            sleep 2
+          done
+
+          if ! echo "$RESPONSE" | grep -q '"status":"UP"'; then
+            echo "Health check failed."
+            echo "Response: $RESPONSE"
+            cat "$RUNNER_TEMP/wildfly.log"
+            exit 1
+          fi
+
+          echo "Application is healthy."
+#report
+
+      - name: Compatibility test summary
+        if: always()
+        env:
+          SHOULD_TEST: ${{ steps.versions.outputs.should_test }}
+          CANDIDATE: ${{ steps.versions.outputs.candidate }}
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          if [[ "$SHOULD_TEST" == "true" ]]; then
+            echo "WildFly candidate: $CANDIDATE"
+            echo "Compatibility test result: $JOB_STATUS"
+          else
+            echo "No newer WildFly version to test."
+          fi
