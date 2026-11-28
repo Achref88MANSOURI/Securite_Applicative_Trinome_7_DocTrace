@@ -40,14 +40,15 @@ Nous utilisons l'intelligence artificielle comme outil d'appui à l'analyse, à 
 | Composant / Phase | IA utilisée (Nom/Version) | Pourcentage estimé de contenu généré | Rôle précis de l'IA et consignes de travail |
 | :--- | :--- | :---: | :--- |
 | **Conception du fonctionnement métier et de l'architecture** | Claude 3.5 Sonnet | **20 %** | Assistance à la structuration des descriptions fonctionnelles et des diagrammes d'architecture à partir du périmètre métier défini pour DocTrace. |
-| **Phase 1 — Exigences de sécurité (SRE)** | **ChatGPT Sol** | **45 %** | Appui à la compréhension des cas d'abus, recherche de contre-mesures adaptées, comparaison de mécanismes de sécurité, examen des conditions d'échec et des critères de vérification. Les échanges sont centrés sur les rôles, les ACL, la distribution de copies marquées, l'intégrité des preuves et la traçabilité. |
-| **Phase 2 — Modélisation des menaces et analyse des risques** | Aucun déclaré pour la cotation des risques | **0 %** | Identification des scénarios et cotation des risques réalisées manuellement selon la matrice retenue dans le dossier de conception. |
-| **Développement Backend Jakarta EE** | Non applicable à ce jalon | — | Développement non documenté dans la phase de conception actuelle. |
-| **Moteur de dissimulation (watermarking / stéganographie)** | Non applicable à ce jalon | — | Implémentation non documentée dans la phase de conception actuelle. |
+| **Github actions** | **ChatGPT** | **40 %** | yaml syntax for guthub actions workflows. |
+| **tache** | Aucun déclaré pour la cotation des risques | **0 %** | Identification des scénarios et cotation des risques réalisées manuellement selon la matrice retenue dans le dossier de conception. |
+| **tache** | s | — | s. |
+| **tache** | s | — | s. |
 
-### 🛠️ Prompt clé — Analyse des cas d'abus et recherche des contre-mesures
+### 🛠️ Prompt clé — 
+#### CI github actions workflow
+> make me a github actions workflow that checks a latestversion.txt file against currentversion.txt file, if latest is newer than current, trigger a download of the new version and attempt to run the base CI workflow (compiling, unit tests...)
 
-> Pour DocTrace, nous avons défini les fonctions métier suivantes : publication de documents confidentiels, gestion des autorisations par rôles et ACL, génération de copies PDF marquées individuellement et investigation d'une copie suspecte. Nous analysons notamment MU-01 (accès à un document par manipulation d'identifiant), MU-04 (contournement du marquage) et MU-07 (falsification de marques et fausse attribution). Pour chaque cas d'abus, examine les conditions nécessaires à sa réalisation, identifie plusieurs contrôles de sécurité envisageables et compare leurs limites. Propose des critères de vérification concrets, en distinguant ce qui relève de l'autorisation côté serveur, de l'intégrité cryptographique et des indices de traçabilité. Signale les hypothèses techniques et les contradictions éventuelles avec nos règles métier afin de nous aider à choisir les exigences pertinentes.
 
 ### Autres consignes d'analyse SRE
 
