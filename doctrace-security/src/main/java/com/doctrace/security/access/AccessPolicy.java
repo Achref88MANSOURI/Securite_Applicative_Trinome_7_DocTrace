@@ -43,6 +43,25 @@ public final class AccessPolicy {
         this.clock = clock;
     }
 
+    /**
+     * Verification of a suspect file (BF-11): an active account with the AUDITOR role.
+     * Authorization per investigation file (SR-03) comes with the investigation feature.
+     * An allowed decision carries no document.
+     */
+    public AccessDecision decideVerification(UserId caller) {
+        Optional<Account> account = caller == null ? Optional.empty() : accounts.find(caller);
+        if (account.isEmpty()) {
+            return AccessDecision.deny(DenialReason.UNKNOWN_ACCOUNT);
+        }
+        if (!account.get().active()) {
+            return AccessDecision.deny(DenialReason.ACCOUNT_INACTIVE);
+        }
+        if (!account.get().hasRole(Role.AUDITOR)) {
+            return AccessDecision.deny(DenialReason.ROLE_NOT_ALLOWED);
+        }
+        return AccessDecision.allow(null);
+    }
+
     public AccessDecision decideDownload(UserId caller, DocumentId documentId) {
         if (caller == null || documentId == null) {
             return AccessDecision.deny(DenialReason.UNKNOWN_ACCOUNT);

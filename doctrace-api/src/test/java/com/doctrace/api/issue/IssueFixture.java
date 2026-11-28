@@ -64,26 +64,26 @@ import org.apache.pdfbox.pdmodel.graphics.image.LosslessFactory;
  * The real issue pipeline wired with in-memory stores, throwaway keys written to a
  * temporary folder, and stores that can be told to fail.
  */
-final class IssueFixture {
+public final class IssueFixture {
 
-    static final UserId OWNER = new UserId("publisher-1");
-    static final UserId READER = new UserId("reader-a");
-    static final UserId READER_B = new UserId("reader-b");
+    public static final UserId OWNER = new UserId("publisher-1");
+    public static final UserId READER = new UserId("reader-a");
+    public static final UserId READER_B = new UserId("reader-b");
 
-    final TestClock clock = new TestClock(Instant.parse("2026-11-28T10:00:00.123456789Z"));
-    final InMemoryAccountDirectory accounts = new InMemoryAccountDirectory();
-    final InMemoryAccessGrants grants = new InMemoryAccessGrants();
-    final InMemoryDocumentCatalog catalog = new InMemoryDocumentCatalog();
-    final ReplaceableOriginals originals = new ReplaceableOriginals();
-    final FaultyRegistry registry = new FaultyRegistry();
-    final FaultyAuditLog audit = new FaultyAuditLog();
-    final KeyService keys;
-    final DocumentCipher cipher;
-    final DistributionProofs proofs;
-    final MarkSecrets markSecrets;
-    final AccessPolicy policy;
+    public final TestClock clock = new TestClock(Instant.parse("2026-11-28T10:00:00.123456789Z"));
+    public final InMemoryAccountDirectory accounts = new InMemoryAccountDirectory();
+    public final InMemoryAccessGrants grants = new InMemoryAccessGrants();
+    public final InMemoryDocumentCatalog catalog = new InMemoryDocumentCatalog();
+    public final ReplaceableOriginals originals = new ReplaceableOriginals();
+    public final FaultyRegistry registry = new FaultyRegistry();
+    public final FaultyAuditLog audit = new FaultyAuditLog();
+    public final KeyService keys;
+    public final DocumentCipher cipher;
+    public final DistributionProofs proofs;
+    public final MarkSecrets markSecrets;
+    public final AccessPolicy policy;
 
-    IssueFixture(Path keysDir) {
+    public IssueFixture(Path keysDir) {
         keys = throwawayKeys(keysDir);
         cipher = new DocumentCipher(keys);
         proofs = new DistributionProofs(keys);
@@ -93,16 +93,16 @@ final class IssueFixture {
         accounts.save(new Account(READER_B, EnumSet.of(Role.READER), new ConfidentialityLevel(2), true));
     }
 
-    IssueService service() {
+    public IssueService service() {
         return service(Marker.pdfWatermarker());
     }
 
-    IssueService service(Marker marker) {
+    public IssueService service(Marker marker) {
         return new IssueService(policy, originals, registry, audit, cipher, proofs, markSecrets, marker, clock);
     }
 
     /** Encrypts and stores a PDF, adds it to the catalogue at classification 2. */
-    DocumentVersion publish(byte[] pdf) {
+    public DocumentVersion publish(byte[] pdf) {
         DocumentId documentId = DocumentId.random();
         VersionId versionId = VersionId.random();
         originals.put(versionId, cipher.encrypt(documentId, versionId, pdf));
@@ -112,7 +112,7 @@ final class IssueFixture {
         return version;
     }
 
-    AccessGrant grant(DocumentVersion doc, UserId user) {
+    public AccessGrant grant(DocumentVersion doc, UserId user) {
         AccessGrant grant = AccessGrant.of(doc.documentId(), user, clock.instant().minusSeconds(60), null);
         grants.add(grant);
         return grant;
@@ -120,12 +120,12 @@ final class IssueFixture {
 
     // ------------------------------------------------------------------ test PDFs
 
-    static byte[] pdf(int pages) {
+    public static byte[] pdf(int pages) {
         return pdf(pages, false);
     }
 
     /** With {@code losslessImage}, page 1 also holds a 200x200 lossless image (eligible for steganography). */
-    static byte[] pdf(int pages, boolean losslessImage) {
+    public static byte[] pdf(int pages, boolean losslessImage) {
         try (PDDocument doc = new PDDocument()) {
             PDType1Font font = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
             for (int i = 1; i <= pages; i++) {
@@ -178,7 +178,7 @@ final class IssueFixture {
     // ------------------------------------------------------------------ test doubles
 
     /** A clock that moves forward 1.234567 ms at every reading, so timestamps carry sub-ms digits. */
-    static final class TestClock extends Clock {
+    public static final class TestClock extends Clock {
 
         private Instant now;
 
@@ -193,7 +193,7 @@ final class IssueFixture {
             return current;
         }
 
-        synchronized void advance(Duration d) {
+        public synchronized void advance(Duration d) {
             now = now.plus(d);
         }
 
@@ -209,7 +209,7 @@ final class IssueFixture {
     }
 
     /** Original store whose content tests can replace, to simulate tampering at rest. */
-    static final class ReplaceableOriginals implements EncryptedOriginalStore {
+    public static final class ReplaceableOriginals implements EncryptedOriginalStore {
 
         private final ConcurrentHashMap<VersionId, byte[]> blobs = new ConcurrentHashMap<>();
 
@@ -224,23 +224,23 @@ final class IssueFixture {
             return b == null ? Optional.empty() : Optional.of(b.clone());
         }
 
-        void flipByte(VersionId versionId, int index) {
+        public void flipByte(VersionId versionId, int index) {
             blobs.get(versionId)[index] ^= 1;
         }
 
-        void remove(VersionId versionId) {
+        public void remove(VersionId versionId) {
             blobs.remove(versionId);
         }
     }
 
     /** Registry that keeps every saved version and can fail on demand. */
-    static final class FaultyRegistry implements DistributionRegistry {
+    public static final class FaultyRegistry implements DistributionRegistry {
 
         private final InMemoryDistributionRegistry delegate = new InMemoryDistributionRegistry();
-        final List<AuthenticatedDistribution> history = new ArrayList<>();
-        final List<DistributionId> created = new ArrayList<>();
-        final Set<DistributionState> failUpdatesTo = EnumSet.noneOf(DistributionState.class);
-        boolean failCreate;
+        public final List<AuthenticatedDistribution> history = new ArrayList<>();
+        public final List<DistributionId> created = new ArrayList<>();
+        public final Set<DistributionState> failUpdatesTo = EnumSet.noneOf(DistributionState.class);
+        public boolean failCreate;
 
         @Override
         public synchronized void create(AuthenticatedDistribution distribution) {
@@ -271,16 +271,16 @@ final class IssueFixture {
             return delegate.findByFinalSha256(finalSha256);
         }
 
-        DistributionState stateOf(DistributionId id) {
+        public DistributionState stateOf(DistributionId id) {
             return delegate.find(id).orElseThrow().record().state();
         }
     }
 
     /** Audit log that can refuse chosen events. */
-    static final class FaultyAuditLog implements AuditLog {
+    public static final class FaultyAuditLog implements AuditLog {
 
         private final InMemoryAuditLog delegate = new InMemoryAuditLog();
-        Predicate<AuditEvent> failWhen = e -> false;
+        public Predicate<AuditEvent> failWhen = e -> false;
 
         @Override
         public void append(AuditEvent event) {
@@ -295,7 +295,7 @@ final class IssueFixture {
             return delegate.readAll();
         }
 
-        AuditEvent last() {
+        public AuditEvent last() {
             List<AuditEvent> all = readAll();
             return all.getLast();
         }

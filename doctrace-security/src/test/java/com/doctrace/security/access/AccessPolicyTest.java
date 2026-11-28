@@ -148,6 +148,25 @@ class AccessPolicyTest {
     }
 
     @Test
+    void onlyAnActiveAuditorMayVerify() {
+        UserId auditor = new UserId("auditor-1");
+        account(auditor, Set.of(Role.AUDITOR), 1, true);
+        assertTrue(policy.decideVerification(auditor).allowed());
+        assertNull(policy.decideVerification(auditor).document());
+
+        for (Role role : new Role[] {Role.ADMIN, Role.PUBLISHER, Role.READER}) {
+            UserId user = new UserId("user-" + role.name().toLowerCase());
+            account(user, Set.of(role), 9, true);
+            assertEquals(DenialReason.ROLE_NOT_ALLOWED, policy.decideVerification(user).reason());
+        }
+
+        account(auditor, Set.of(Role.AUDITOR), 1, false);
+        assertEquals(DenialReason.ACCOUNT_INACTIVE, policy.decideVerification(auditor).reason());
+        assertEquals(DenialReason.UNKNOWN_ACCOUNT, policy.decideVerification(new UserId("nobody")).reason());
+        assertEquals(DenialReason.UNKNOWN_ACCOUNT, policy.decideVerification(null).reason());
+    }
+
+    @Test
     void insufficientClearanceIsRefused() {
         account(READER, Set.of(Role.READER), 1, true);
 
