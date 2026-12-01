@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<web-app xmlns="https://jakarta.ee/xml/ns/jakartaee"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="https://jakarta.ee/xml/ns/jakartaee https://jakarta.ee/xml/ns/jakartaee/web-app_6_1.xsd"
+         version="6.1">
+  <display-name>DocTrace API</display-name>
+  <!-- ExplicitRestAuthorizationFilter enforces annotations; RESTEasy's optional parallel mechanism is disabled. -->
+  <context-param>
+    <param-name>resteasy.role.based.security</param-name>
+    <param-value>false</param-value>
+  </context-param>
+  <!-- Specific public endpoint; all API paths still require HTTPS. -->
+  <security-constraint>
+    <web-resource-collection>
+      <web-resource-name>Public health</web-resource-name>
+      <url-pattern>/health</url-pattern>
+    </web-resource-collection>
+    <user-data-constraint><transport-guarantee>CONFIDENTIAL</transport-guarantee></user-data-constraint>
+  </security-constraint>
+  <!-- Container-level protection for ALL current and future JAX-RS endpoints. -->
+  <security-constraint>
+    <web-resource-collection>
+      <web-resource-name>All protected API paths</web-resource-name>
+      <url-pattern>/*</url-pattern>
+    </web-resource-collection>
+    <auth-constraint>
+      <role-name>ADMIN</role-name>
+      <role-name>PUBLISHER</role-name>
+      <role-name>READER</role-name>
+      <role-name>AUDITOR</role-name>
+    </auth-constraint>
+    <user-data-constraint><transport-guarantee>CONFIDENTIAL</transport-guarantee></user-data-constraint>
+  </security-constraint>
+  <login-config><auth-method>OIDC</auth-method></login-config>
+  <security-role><role-name>ADMIN</role-name></security-role>
+  <security-role><role-name>PUBLISHER</role-name></security-role>
+  <security-role><role-name>READER</role-name></security-role>
+  <security-role><role-name>AUDITOR</role-name></security-role>
+  <session-config>
+    <session-timeout>15</session-timeout>
+    <cookie-config><http-only>true</http-only><secure>true</secure></cookie-config>
+    <tracking-mode>COOKIE</tracking-mode>
+  </session-config>
+</web-app>

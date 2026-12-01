@@ -168,7 +168,8 @@ jobs:
 
           for i in $(seq 1 30); do
             RESPONSE=$(curl -kfsS \
-               https://localhost:8443/api/health) || true
+              https://localhost:8443/api/health \
+              2>/dev/null) || true
 
             if echo "$RESPONSE" | grep -q '"status":"UP"'; then
               break
