@@ -1,5 +1,5 @@
 {
-  "provider-url": "https://auth.13-62-223-149.sslip.io/realms/doctrace",
+  "provider-url": "https://doctrace.13-62-223-149.sslip.io/auth/realms/doctrace",
   "client-id": "doctrace-web",
   "public-client": true,
   "enable-pkce": true,
