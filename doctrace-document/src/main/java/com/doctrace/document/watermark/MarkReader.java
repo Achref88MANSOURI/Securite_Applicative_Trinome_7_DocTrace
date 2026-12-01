@@ -39,6 +39,14 @@ public final class MarkReader {
                 throw new PdfRejectedException(RejectionReason.TOO_MANY_PAGES);
             }
             PDFTextStripper stripper = new PDFTextStripper();
+            // By default PDFBox drops a glyph when the same character was already drawn at almost
+            // the same spot (a trick for fake bold). Marks sit at secret, unpredictable positions,
+            // so one can land on another mark, or on the page's own text, and lose a character to
+            // that filter. Every glyph must be kept for the marks to be read back exactly.
+            stripper.setSuppressDuplicateOverlappingText(false);
+            // Keep characters in drawing order: each mark is drawn in one piece, so it stays
+            // contiguous in the extracted text even when it overlaps other text on the same line.
+            stripper.setSortByPosition(false);
             List<PageMarks> result = new ArrayList<>(pages);
             for (int page = 1; page <= pages; page++) {
                 stripper.setStartPage(page);

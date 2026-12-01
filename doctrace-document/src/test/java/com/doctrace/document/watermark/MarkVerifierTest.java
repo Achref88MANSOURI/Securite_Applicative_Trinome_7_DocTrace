@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.doctrace.core.distribution.FailureReason;
 import com.doctrace.core.error.InvalidInputException;
+import com.doctrace.core.id.DistributionId;
+import com.doctrace.core.id.UserId;
 import com.doctrace.document.TestPdfs;
 import java.util.List;
 import org.apache.pdfbox.Loader;
@@ -87,5 +89,27 @@ class MarkVerifierTest {
 
         assertThrows(InvalidInputException.class, () -> MarkVerifier.verify(pdf, null, 1));
         assertThrows(InvalidInputException.class, () -> MarkVerifier.verify(pdf, Requests.forRecipient("reader-a"), 0));
+    }
+
+    /**
+     * Regression: a real input from a randomised run. Two of the three marks land on the same
+     * line and overlap, so the same character of both marks falls at almost the same spot.
+     * PDFBox used to drop it as a "duplicate", the third mark no longer read back, and the
+     * copy was refused with MARK_VERIFICATION_FAILED (an intermittent CI failure).
+     */
+    @Test
+    void overlappingMarksAreAllReadBack() {
+        MarkingRequest request = new MarkingRequest(
+                DistributionId.parse("a377c864-3729-499c-a6ae-b878444754f2"), new UserId("reader-a"),
+                Requests.ISSUED, "d940daf005cd401fb9668f436d124125",
+                List.of(new MarkPosition(0.7652399481193255, 0.22865644312199587),
+                        new MarkPosition(0.7610284580758373, 0.14262607766842145),
+                        new MarkPosition(0.874891279468986, 0.22830548561837186)));
+        byte[] copy = watermarker.mark(TestPdfs.plain(2), request);
+
+        MarkVerifier.verify(copy, request, 2);
+        for (PageMarks page : MarkReader.read(copy)) {
+            assertEquals(3, page.count(MarkText.expectedMark(request)));
+        }
     }
 }
