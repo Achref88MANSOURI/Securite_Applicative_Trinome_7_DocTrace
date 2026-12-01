@@ -1,0 +1,17 @@
+{
+  "provider-url": "https://auth.13-62-223-149.sslip.io/realms/doctrace",
+  "client-id": "doctrace-web",
+  "public-client": true,
+  "enable-pkce": true,
+  "ssl-required": "ALL",
+  "token-store": "session",
+  "principal-attribute": "sub",
+  "use-resource-role-mappings": false,
+  "expose-token": false,
+  "enable-cors": false,
+  "bearer-only": false,
+  "enable-basic-auth": false,
+  "disable-trust-manager": false,
+  "allow-any-hostname": false,
+  "turn-off-change-session-id-on-login": false
+}
