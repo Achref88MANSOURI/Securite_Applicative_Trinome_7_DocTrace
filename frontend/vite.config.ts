@@ -29,7 +29,7 @@ export default defineConfig({
         runtimeCaching: [],
 
         // Ne pas traiter les routes API comme des pages React
-        navigateFallbackDenylist: [/\/api(?:\/|$)/],
+        navigateFallbackDenylist: [/^\/(?:api|auth)(?:[/?]|$)/],
 
         cleanupOutdatedCaches: true,
       },
