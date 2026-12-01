@@ -13,6 +13,8 @@ import com.doctrace.core.DocTraceLimits;
 import com.doctrace.core.error.InvalidInputException;
 import com.doctrace.core.id.DocumentId;
 import com.doctrace.core.id.UserId;
+import com.doctrace.security.access.RoleNames;
+import jakarta.annotation.security.RolesAllowed;
 import jakarta.enterprise.context.RequestScoped;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
@@ -54,8 +56,12 @@ public class DocumentResource {
         this.services = services;
     }
 
-    /** POST /api/documents?classification=N with the PDF as body. PUBLISHER only. */
+    /**
+     * POST /api/documents?classification=N with the PDF as body. PUBLISHER only: the token role
+     * is checked here, and PublicationService checks the DocTrace account role again.
+     */
     @POST
+    @RolesAllowed(RoleNames.PUBLISHER)
     @Consumes(PDF)
     @Produces(MediaType.APPLICATION_JSON)
     public Response publish(@Context SecurityContext security,
@@ -84,8 +90,12 @@ public class DocumentResource {
                 .entity(JsonWriter.write(json)).build();
     }
 
-    /** GET /api/documents/{id}/download: a marked copy for the caller. */
+    /**
+     * GET /api/documents/{id}/download: a marked copy for the caller. READER or PUBLISHER by
+     * token role; IssueService still requires the account role, an active grant and clearance.
+     */
     @GET
+    @RolesAllowed({RoleNames.READER, RoleNames.PUBLISHER})
     @Path("/{id}/download")
     @Produces(PDF)
     public Response download(@Context SecurityContext security, @PathParam("id") String id) {

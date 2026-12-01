@@ -77,20 +77,22 @@ class FingerprintResourceTest {
     void onlyAnAuditorMayCheck() {
         TextResponse r = api.post("/fingerprint/check", RestHarness.READER, "application/pdf", IssueFixture.pdf(1));
 
-        assertEquals(403, r.getStatus());
-        assertEquals("{\"error\":\"forbidden\"}", r.getContentAsString());
-        assertEquals(401, api.post("/fingerprint/check", null, "application/pdf", IssueFixture.pdf(1)).getStatus());
+        ProblemAssert.assertProblem(r, 403, "Forbidden", null);
+        ProblemAssert.assertProblem(api.post("/fingerprint/check", null, "application/pdf", IssueFixture.pdf(1)),
+                401, "Unauthorized", null);
     }
 
     @Test
     void aFileOverTheLimitIsRefusedWith413() {
         byte[] big = new byte[52_000_001];
 
-        assertEquals(413, api.post("/fingerprint/check", RestHarness.AUDITOR, "application/octet-stream", big).getStatus());
+        ProblemAssert.assertProblem(api.post("/fingerprint/check", RestHarness.AUDITOR, "application/octet-stream",
+                big), 413, "Content Too Large", null);
     }
 
     @Test
     void anEmptyBodyIsRefusedWith400() {
-        assertEquals(400, api.post("/fingerprint/check", RestHarness.AUDITOR, "application/pdf", new byte[0]).getStatus());
+        ProblemAssert.assertProblem(api.post("/fingerprint/check", RestHarness.AUDITOR, "application/pdf",
+                new byte[0]), 400, "Bad Request", null);
     }
 }

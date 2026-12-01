@@ -1,9 +1,12 @@
 package com.doctrace.api.resource;
 
+import com.doctrace.api.auth.SanitizedExceptionMapper;
 import com.doctrace.api.bootstrap.DocTraceConfig;
 import com.doctrace.api.bootstrap.DocTraceServices;
 import com.doctrace.api.web.ErrorMapper;
 import com.doctrace.api.web.SecurityHeadersFilter;
+import com.doctrace.api.web.ThrowableFallbackMapper;
+import jakarta.ws.rs.ext.ExceptionMapper;
 import com.doctrace.core.id.UserId;
 import com.doctrace.core.model.Account;
 import com.doctrace.core.model.ConfidentialityLevel;
@@ -46,7 +49,11 @@ public final class RestHarness implements AutoCloseable {
         dispatcher.getRegistry().addSingletonResource(new FingerprintResource(services));
         dispatcher.getProviderFactory().registerProviderInstance(new TestIdentityFilter());
         dispatcher.getProviderFactory().registerProviderInstance(new SecurityHeadersFilter());
+        // The same exception mappers WildFly discovers: the shared one for Exception, ours for
+        // DocTraceException, and the fallback for JVM errors.
+        dispatcher.getProviderFactory().registerProviderInstance(new SanitizedExceptionMapper());
         dispatcher.getProviderFactory().registerProviderInstance(new ErrorMapper());
+        dispatcher.getProviderFactory().registerProviderInstance(new ThrowableFallbackMapper());
         account(PUBLISHER, Role.PUBLISHER);
         account(READER, Role.READER);
         account(READER_B, Role.READER);
@@ -97,6 +104,11 @@ public final class RestHarness implements AutoCloseable {
 
     void account(UserId user, Role role) {
         services.accounts().save(new Account(user, EnumSet.of(role), new ConfidentialityLevel(2), true));
+    }
+
+    /** The exception mapper the runtime would pick for this exception type. */
+    <T extends Throwable> ExceptionMapper<T> exceptionMapperFor(Class<T> type) {
+        return dispatcher.getProviderFactory().getExceptionMapper(type);
     }
 
     TextResponse call(MockHttpRequest request) {

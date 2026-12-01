@@ -44,6 +44,14 @@
             <artifactId>resteasy-core</artifactId>
             <scope>test</scope>
         </dependency>
+
+        <!-- JSON-B writer for problem+json bodies in tests; WildFly provides its own at run time -->
+        <dependency>
+            <groupId>org.jboss.resteasy</groupId>
+            <artifactId>resteasy-json-binding-provider</artifactId>
+            <version>${resteasy.version}</version>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>

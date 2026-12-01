@@ -1,56 +1,74 @@
 package com.doctrace.api.web;
 
-import jakarta.ws.rs.core.MediaType;
+import com.doctrace.api.auth.ProblemResponses;
+import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.Response;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 /**
- * Every error the API can return. The body is a fixed code, plus a reason code where the
- * caller is entitled to it; it never contains a stack trace, a message, or any input
- * (SR-16). All 404s share one body, so a forbidden document looks like a missing one.
+ * Every error our domain code can produce, as RFC 9457 Problem Details built by the shared
+ * {@link ProblemResponses}, so the whole API answers in one format (SR-16). A body holds
+ * only {@code type}, {@code title} and {@code status}, plus a {@code reason} extension member
+ * where the caller is entitled to one; never a message, a stack trace or any input.
+ *
+ * <p>401, 403 and 404 are exactly the shared responses, so a forbidden document returns the
+ * very same 404 as an unknown route.
  */
 public enum ApiError {
-    INVALID_REQUEST(400, "invalid_request"),
-    UNAUTHENTICATED(401, "unauthenticated"),
-    FORBIDDEN(403, "forbidden"),
-    NOT_FOUND(404, "not_found"),
-    METHOD_NOT_ALLOWED(405, "method_not_allowed"),
-    NOT_ACCEPTABLE(406, "not_acceptable"),
-    PAYLOAD_TOO_LARGE(413, "payload_too_large"),
-    UNSUPPORTED_MEDIA_TYPE(415, "unsupported_media_type"),
-    FILE_REJECTED(422, "file_rejected"),
-    TOO_MANY_REQUESTS(429, "too_many_requests"),
-    INTERNAL_ERROR(500, "internal_error"),
-    SERVICE_UNAVAILABLE(503, "service_unavailable");
+    INVALID_REQUEST(400, "Bad Request"),
+    UNAUTHENTICATED(401, "Unauthorized"),
+    FORBIDDEN(403, "Forbidden"),
+    NOT_FOUND(404, "Not Found"),
+    PAYLOAD_TOO_LARGE(413, "Content Too Large"),
+    FILE_REJECTED(422, "Unprocessable Content"),
+    TOO_MANY_REQUESTS(429, "Too Many Requests"),
+    INTERNAL_ERROR(500, "Internal Server Error"),
+    SERVICE_UNAVAILABLE(503, "Service Unavailable");
+
+    /** Reason codes are upper-case identifiers; anything else is dropped, never echoed. */
+    private static final Pattern REASON = Pattern.compile("[A-Z][A-Z0-9_]{0,63}");
 
     private final int status;
-    private final String code;
+    private final String title;
 
-    ApiError(int status, String code) {
+    ApiError(int status, String title) {
         this.status = status;
-        this.code = code;
+        this.title = title;
     }
 
     public int status() {
         return status;
     }
 
-    public String code() {
-        return code;
+    public String title() {
+        return title;
     }
 
-    public Response.ResponseBuilder response() {
-        return response(null);
+    /** The shared Problem Details response for this error. */
+    public Response response() {
+        return switch (this) {
+            case UNAUTHENTICATED -> ProblemResponses.unauthenticated();
+            case FORBIDDEN -> ProblemResponses.forbidden();
+            case NOT_FOUND -> ProblemResponses.notFound();
+            default -> ProblemResponses.problem(status, title);
+        };
     }
 
-    /** @param reason an upper-case reason code the caller may see, or {@code null} */
-    public Response.ResponseBuilder response(String reason) {
-        Map<String, Object> body = new LinkedHashMap<>();
-        body.put("error", code);
-        if (reason != null) {
-            body.put("reason", reason);
+    /** Adds a {@code reason} extension member (RFC 9457 section 3.2). */
+    public Response withReason(String reason) {
+        Response base = response();
+        if (reason == null || !REASON.matcher(reason).matches() || !(base.getEntity() instanceof Map<?, ?> problem)) {
+            return base;
         }
-        return Response.status(status).type(MediaType.APPLICATION_JSON_TYPE).entity(JsonWriter.write(body));
+        Map<Object, Object> body = new LinkedHashMap<>(problem);
+        body.put("reason", reason);
+        return Response.fromResponse(base).entity(body).build();
+    }
+
+    /** Adds a Retry-After header, in seconds (used on 429 and 503). */
+    public Response withRetryAfter(long seconds) {
+        return Response.fromResponse(response()).header(HttpHeaders.RETRY_AFTER, Math.max(1, seconds)).build();
     }
 }

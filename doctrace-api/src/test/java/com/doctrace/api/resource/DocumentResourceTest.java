@@ -32,8 +32,6 @@ import org.junit.jupiter.api.io.TempDir;
 /** POST /api/documents and GET /api/documents/{id}/download through the JAX-RS runtime. */
 class DocumentResourceTest {
 
-    private static final String NOT_FOUND = "{\"error\":\"not_found\"}";
-
     @TempDir
     Path dir;
 
@@ -102,8 +100,7 @@ class DocumentResourceTest {
     void withoutAnIdentityTheAnswerIs401() {
         TextResponse r = api.post("/documents?classification=2", null, "application/pdf", IssueFixture.pdf(1));
 
-        assertEquals(401, r.getStatus());
-        assertEquals("{\"error\":\"unauthenticated\"}", r.getContentAsString());
+        ProblemAssert.assertProblem(r, 401, "Unauthorized", null);
         assertEquals("Bearer", r.getOutputHeaders().getFirst("WWW-Authenticate"));
         assertSecurityHeaders(r);
     }
@@ -113,22 +110,21 @@ class DocumentResourceTest {
         TextResponse r = api.post("/documents?classification=2", RestHarness.READER, "application/pdf",
                 IssueFixture.pdf(1));
 
-        assertEquals(403, r.getStatus());
-        assertEquals("{\"error\":\"forbidden\"}", r.getContentAsString());
+        ProblemAssert.assertProblem(r, 403, "Forbidden", null);
     }
 
     @Test
     void aFileOverFiftyMegabytesIsRefusedWith413() throws Exception {
         byte[] big = new byte[50_000_001];
         System.arraycopy("%PDF-1.7".getBytes(StandardCharsets.US_ASCII), 0, big, 0, 8);
-        assertEquals(413, publish(big).getStatus());
+        ProblemAssert.assertProblem(publish(big), 413, "Content Too Large", null);
 
         // A small body that declares a huge length is refused before it is read.
         MockHttpRequest lying = MockHttpRequest.post("/documents?classification=2").contentType("application/pdf")
                 .content(IssueFixture.pdf(1));
         lying.header(TestIdentityFilter.HEADER, RestHarness.PUBLISHER.value());
         lying.header("Content-Length", "60000000");
-        assertEquals(413, api.call(lying).getStatus());
+        ProblemAssert.assertProblem(api.call(lying), 413, "Content Too Large", null);
     }
 
     @Test
@@ -136,31 +132,31 @@ class DocumentResourceTest {
         TextResponse r = api.post("/documents?classification=2", RestHarness.PUBLISHER, "text/html",
                 "<script>".getBytes());
 
-        assertEquals(415, r.getStatus());
-        assertEquals("{\"error\":\"unsupported_media_type\"}", r.getContentAsString());
+        // Raised by the JAX-RS runtime, so answered by the shared SanitizedExceptionMapper.
+        ProblemAssert.assertProblem(r, 415, "Request Failed", null);
+        assertFalse(r.getContentAsString().contains("script"));
     }
 
     @Test
     void aPdfWithJavaScriptIsRefusedWithItsReason() throws Exception {
         TextResponse r = publish(withJavaScript());
 
-        assertEquals(422, r.getStatus());
-        assertEquals("{\"error\":\"file_rejected\",\"reason\":\"ACTIVE_CONTENT\"}", r.getContentAsString());
+        ProblemAssert.assertProblem(r, 422, "Unprocessable Content", "ACTIVE_CONTENT");
     }
 
     @Test
     void aPdfWithAnEligiblePngIsRefusedWithAClearReason() {
         TextResponse r = publish(IssueFixture.pdf(1, true));
 
-        assertEquals(422, r.getStatus());
-        assertEquals("{\"error\":\"file_rejected\",\"reason\":\"STEGANOGRAPHY_NOT_IMPLEMENTED\"}", r.getContentAsString());
+        ProblemAssert.assertProblem(r, 422, "Unprocessable Content", "STEGANOGRAPHY_NOT_IMPLEMENTED");
     }
 
     @Test
     void aMissingOrInvalidClassificationIsRefusedWith400() {
-        assertEquals(400, api.post("/documents", RestHarness.PUBLISHER, "application/pdf", IssueFixture.pdf(1)).getStatus());
-        assertEquals(400, api.post("/documents?classification=10", RestHarness.PUBLISHER, "application/pdf",
-                IssueFixture.pdf(1)).getStatus());
+        ProblemAssert.assertProblem(api.post("/documents", RestHarness.PUBLISHER, "application/pdf",
+                IssueFixture.pdf(1)), 400, "Bad Request", null);
+        ProblemAssert.assertProblem(api.post("/documents?classification=10", RestHarness.PUBLISHER,
+                "application/pdf", IssueFixture.pdf(1)), 400, "Bad Request", null);
         TextResponse r = api.post("/documents?classification=abc", RestHarness.PUBLISHER, "application/pdf",
                 IssueFixture.pdf(1));
         assertTrue(r.getStatus() == 400 || r.getStatus() == 404, "got " + r.getStatus());
@@ -173,8 +169,7 @@ class DocumentResourceTest {
             TextResponse r = strict.post("/documents?classification=2", RestHarness.PUBLISHER, "application/pdf",
                     IssueFixture.pdf(1));
 
-            assertEquals(503, r.getStatus());
-            assertEquals("{\"error\":\"service_unavailable\"}", r.getContentAsString());
+            ProblemAssert.assertProblem(r, 503, "Service Unavailable", null);
             assertNotNull(r.getOutputHeaders().getFirst("Retry-After"));
             assertTrue(strict.services.auditLog().readAll().stream()
                     .anyMatch(e -> "MALWARE_SCAN_UNAVAILABLE".equals(e.detail())));
@@ -213,11 +208,12 @@ class DocumentResourceTest {
                 api.get("/nothing/here", RestHarness.READER));                             // unknown route
 
         for (TextResponse r : answers) {
-            assertEquals(404, r.getStatus());
-            assertEquals(NOT_FOUND, r.getContentAsString());
+            ProblemAssert.assertProblem(r, 404, "Not Found", null);
             assertSecurityHeaders(r);
+            // Byte-for-byte the same body: the unknown route is answered by the shared mapper
+            // (ProblemResponses.problem(404, ...)), the documents by ProblemResponses.notFound().
+            assertArrayEquals(answers.get(0).getOutput(), r.getOutput());
         }
-        assertArrayEquals(answers.get(0).getOutput(), answers.get(1).getOutput());
     }
 
     @Test
@@ -228,8 +224,7 @@ class DocumentResourceTest {
 
         TextResponse r = api.get("/documents/" + DocumentId.random() + "/download", RestHarness.READER);
 
-        assertEquals(429, r.getStatus());
-        assertEquals("{\"error\":\"too_many_requests\"}", r.getContentAsString());
+        ProblemAssert.assertProblem(r, 429, "Too Many Requests", null);
         long retryAfter = Long.parseLong(String.valueOf(r.getOutputHeaders().getFirst("Retry-After")));
         assertTrue(retryAfter > 3500 && retryAfter <= 3601, "retry after " + retryAfter);
         // Another user is not affected.
@@ -239,13 +234,14 @@ class DocumentResourceTest {
     @Test
     void withoutKeysEveryServiceAnswers503ButIdentityIsStillCheckedFirst() {
         try (RestHarness unconfigured = RestHarness.withoutKeys()) {
-            assertEquals(401, unconfigured.get("/documents/" + DocumentId.random() + "/download", null).getStatus());
+            ProblemAssert.assertProblem(unconfigured.get("/documents/" + DocumentId.random() + "/download", null),
+                    401, "Unauthorized", null);
 
             TextResponse r = unconfigured.get("/documents/" + DocumentId.random() + "/download", RestHarness.READER);
-            assertEquals(503, r.getStatus());
-            assertEquals("{\"error\":\"service_unavailable\"}", r.getContentAsString());
-            assertEquals(503, unconfigured.post("/documents?classification=2", RestHarness.PUBLISHER,
-                    "application/pdf", IssueFixture.pdf(1)).getStatus());
+            ProblemAssert.assertProblem(r, 503, "Service Unavailable", null);
+            assertNotNull(r.getOutputHeaders().getFirst("Retry-After"));
+            ProblemAssert.assertProblem(unconfigured.post("/documents?classification=2", RestHarness.PUBLISHER,
+                    "application/pdf", IssueFixture.pdf(1)), 503, "Service Unavailable", null);
         }
     }
 }

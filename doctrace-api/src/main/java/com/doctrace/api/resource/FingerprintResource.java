@@ -11,6 +11,8 @@ import com.doctrace.api.web.CallerIdentity;
 import com.doctrace.api.web.JsonWriter;
 import com.doctrace.core.id.UserId;
 import com.doctrace.document.watermark.PdfWatermarker;
+import com.doctrace.security.access.RoleNames;
+import jakarta.annotation.security.RolesAllowed;
 import jakarta.enterprise.context.RequestScoped;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
@@ -43,7 +45,9 @@ public class FingerprintResource {
         this.services = services;
     }
 
+    /** AUDITOR by token role; VerificationService checks the DocTrace account role again. */
     @POST
+    @RolesAllowed(RoleNames.AUDITOR)
     @Path("/check")
     @Consumes({"application/pdf", MediaType.APPLICATION_OCTET_STREAM})
     @Produces(MediaType.APPLICATION_JSON)
