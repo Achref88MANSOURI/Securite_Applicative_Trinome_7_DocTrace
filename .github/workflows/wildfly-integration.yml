@@ -1,0 +1,55 @@
+name: WildFly integration reusable
+on:
+  workflow_call:
+    inputs:
+      wildfly-version:
+        required: true
+        type: string
+      report-suffix:
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: doctrace-api-war
+          path: test-input/backend
+      - uses: actions/download-artifact@v4
+        with:
+          name: doctrace-frontend
+          path: test-input/frontend
+      - name: Prepare browser and test prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libnss3-tools
+          python3 -m pip install 'playwright==1.56.0'
+          python3 -m playwright install --with-deps chromium
+      - name: Test disposable WildFly environment
+        env:
+          WILDFLY_VERSION: ${{ inputs.wildfly-version }}
+        run: bash scripts/ci/run-integration.sh "$WILDFLY_VERSION" test-input/backend/doctrace-api-0.1.0-SNAPSHOT.war test-input/frontend
+      - name: Save sanitized test summaries
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: integration-${{ inputs.report-suffix }}
+          path: |
+            ${{ runner.temp }}/doctrace-reports/smoke.txt
+            ${{ runner.temp }}/doctrace-reports/browser.txt
+          if-no-files-found: warn
+          retention-days: 7

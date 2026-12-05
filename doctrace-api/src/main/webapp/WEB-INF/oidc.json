@@ -1,5 +1,5 @@
 {
-  "provider-url": "https://doctrace.13-62-223-149.sslip.io/auth/realms/doctrace",
+  "provider-url": "${env.OIDC_PROVIDER_URL}",
   "client-id": "doctrace-web",
   "public-client": true,
   "enable-pkce": true,
