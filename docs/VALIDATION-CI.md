@@ -66,3 +66,39 @@ Docker, actionlint et ShellCheck ne sont pas disponibles dans cette session. Le 
 Le dossier temporaire annoncé n'était pas présent dans le dépôt : la source a été retrouvée dans `Downloads/DocTrace_CI_DevSecOps`. Ses 16 fichiers sont intégrés à la racine selon leur arborescence; cette copie extérieure au dépôt et son ZIP ont été laissés en place. Aucun dossier temporaire du kit ne subsiste dans le dépôt.
 
 Avant tout futur usage du WAR sur un autre environnement, son processus WildFly devra fournir `OIDC_PROVIDER_URL`. Cette intégration ne modifie pas la configuration de production et ne déploie aucun artefact.
+
+## Corrections du premier run CI — 6 décembre 2026
+
+Référence : [run 47581299700](https://github.com/Achref88MANSOURI/Securite_Applicative_Trinome_7_DocTrace/actions/runs/47581299700), commit `b71dcbf4921cf98395d35cf5e339182d4a93ec12`. Les logs des jobs SCA et Integration ont été lus via le connecteur GitHub. L'échec Release est la conséquence attendue des deux échecs amont; son mécanisme reste inchangé.
+
+### Dépendance cross-spawn
+
+Cause confirmée : le lockfile et les deux chemins ESLint / foreground-child résolvaient `cross-spawn@7.0.6`, signalé par Trivy pour CVE-2026-137198 et CVE-2026-137199. Le registre npm a été interrogé : `7.1.0` et `6.0.7` existent, ainsi que `7.1.2`. `npm update cross-spawn --package-lock-only --ignore-scripts --no-audit --no-fund` a résolu normalement `7.1.2` dans la plage `^7.0.6`. Seuls la version, l'URL et le hash d'intégrité de cette entrée du lockfile changent. Aucun override ni changement de `package.json`.
+
+`npm ci`, `npm ls cross-spawn --all`, `npm run lint` et `npm run build` réussissent. La vérification du lockfile et des paquets installés ne trouve que `cross-spawn@7.1.2`. Trivy 0.76.0 réel détecte 489 paquets npm, dont cette version, et aucune vulnérabilité HIGH/CRITICAL avec la base téléchargée pendant la vérification. `npm audit` retourne encore quatre alertes modérées concernant glob, minimatch et leur propagation à workbox-build / vite-plugin-pwa; elles restent hors de cette mise à jour ciblée. Aucun `npm audit fix` n'a été utilisé.
+
+### Arrêt de l'intégration et diagnostics
+
+Le log d'origine ne contient que `Certificate was added to keystore`, puis le code 1. Il ne prouve ni la réussite de l'enregistrement Java ni un échec de NSS. La commande `keytool ... >/dev/null` masquait sa sortie standard, où les erreurs peuvent être écrites. Une reproduction locale avec un truststore en lecture seule produit précisément le message d'ajout sur stderr, une `java.io.FileNotFoundException` sur stdout et le code 1. Après rétablissement de l'écriture, l'import et la lecture de l'alias réussissent. **Le truststore en lecture seule est une hypothèse reproduite, pas une cause confirmée du runner d'origine**, dont la sortie manquante n'est pas récupérable.
+
+La copie privée de `cacerts` est désormais rendue inscriptible, et son état initial est indiqué par `writable=yes/no`. Import et vérification de l'alias Java ont des étapes distinctes. NSS utilise explicitement `/usr/bin/certutil` de libnss3-tools, une base SQL neuve dans un HOME temporaire, une initialisation non interactive, un import PEM explicite et une lecture de contrôle. Le navigateur reçoit ce HOME et conserve le cache Playwright initial via `PLAYWRIGHT_BROWSERS_PATH`. Aucune défaillance NSS précise n'a été établie par les anciens logs.
+
+Les gestionnaires ERR/EXIT enregistrent étape, ligne et code de sortie dans `diagnostics.txt`, ajouté à l'upload `if: always()`. Les journaux de commande sont privés; seuls des codes/classes d'erreur autorisés et des messages fixes sont extraits. Les logs bruts, clés, mots de passe et réponses contenant potentiellement des jetons ne sont pas publiés. Des fixtures vérifient la conservation du diagnostic avant les smoke tests, la propagation d'un code 42 et l'absence de mots de passe, clés et jetons fictifs dans les sorties. Aucun `set -x`, `curl -k` ou contournement de validation TLS n'est ajouté.
+
+### Couverture Java et npm de Trivy
+
+Cause confirmée dans [le code Trivy 0.76.0](https://github.com/aquasecurity/trivy/blob/v0.76.0/pkg/commands/artifact/run.go#L209) : `fs` désactive les analyseurs de paquets individuels, dont [JAR/WAR](https://github.com/aquasecurity/trivy/blob/v0.76.0/pkg/fanal/analyzer/const.go#L249). La présence d'un WAR dans `/scan` ne suffisait donc pas. `rootfs` conserve l'analyse des archives et désactive les lockfiles, ce qui justifie deux commandes distinctes dans le même job : `rootfs --pkg-types library /scan/backend` et `fs --include-dev-deps /scan/frontend`.
+
+Le WAR exact du run a été téléchargé et son ZIP vérifié avec le SHA-256 fourni par GitHub. Il contient les deux JAR `doctrace-core` et `doctrace-security`, avec leurs `pom.properties`. Il n'embarque pas de bibliothèque tierce Java : Jakarta EE reste `provided`, JUnit reste de portée test. Les modules fournis par WildFly, le JDK et Keycloak ne font pas partie de ce scan du WAR.
+
+Les deux périmètres ont chacun leur JSON avec inventaire et leur SBOM CycloneDX dans `security-reports/backend/` et `security-reports/frontend/`. Une couverture Java ou npm sans paquet provoque un échec explicite. Les deux contrôles HIGH/CRITICAL sont exécutés, même si le premier échoue, puis le script retourne un échec si l'un des deux échoue. Les tests sur fixtures confirment ces comportements; aucune vulnérabilité sans correctif n'est ignorée.
+
+Le script SCA complet a ensuite réussi avec Trivy 0.76.0 natif : trois composants Maven (`doctrace-api`, `doctrace-core`, `doctrace-security`) et 489 paquets npm détectés, quatre rapports JSON/CycloneDX valides, aucune alerte HIGH/CRITICAL et code final 0. Sur le WAR exact du run GitHub, une comparaison réelle reproduit l'omission Java par `fs` et retrouve les trois composants avec `rootfs`, dont le contrôle HIGH/CRITICAL réussit également. La copie figée utilisée pour tester le script est identique au fichier de travail final.
+
+### Fichiers et limites
+
+Fichiers modifiés : `frontend/package-lock.json`, `scripts/ci/run-integration.sh`, `scripts/ci/scan-dependencies.sh`, `.github/workflows/wildfly-integration.yml`, `docs/README-CI.md` et ce document. Le code Java, les POM, les scripts du professeur, les workflows CI/Release et de compatibilité restent inchangés.
+
+Les syntaxes des quatre scripts Bash, des fragments Python ajoutés et des trois YAML passent; `git diff --check` passe. Les contrôles locaux utilisent uniquement des fixtures temporaires, les artefacts construits et Trivy 0.76.0 natif téléchargé dans un dossier temporaire avec vérification du digest officiel. Aucun outil n'est ajouté au projet. Les appels Docker du script SCA sont remplacés uniquement dans le banc de test local par ce binaire, avec traduction des chemins montés.
+
+Docker, NSS Linux, Ubuntu 24.04 et le parcours complet WildFly–Keycloak–Chromium ne sont pas disponibles sur ce poste Windows. La correction d'intégration doit donc être validée sur un nouveau run GitHub Actions : vérifier chaque étape Java/NSS, le démarrage des deux services, les smoke tests et le navigateur, ainsi que l'artefact de diagnostic en cas d'échec. Les 26 tests Java du run initial n'ont pas été relancés pour cette correction sans changement de code Java ou de POM. Aucun run distant, changement de branche, commit, push ou accès AWS n'est effectué.

@@ -49,6 +49,7 @@ jobs:
         with:
           name: integration-${{ inputs.report-suffix }}
           path: |
+            ${{ runner.temp }}/doctrace-reports/diagnostics.txt
             ${{ runner.temp }}/doctrace-reports/smoke.txt
             ${{ runner.temp }}/doctrace-reports/browser.txt
           if-no-files-found: warn
