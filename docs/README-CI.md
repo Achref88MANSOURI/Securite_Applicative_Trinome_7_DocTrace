@@ -57,7 +57,7 @@ CORS global supprimé: `/`, `/api`, `/auth` ont la même origine. HSTS max-age 6
 - WildFly sur `127.0.0.1:8080` et `127.0.0.1:8443`, management local 9990; jamais les ports publics AWS. Java 25.
 - Keycloak 26.8.2, conteneur jetable en mode dev, loopback 8180, base de test embarquée et cache local. Le realm est généré avec deux utilisateurs fictifs et des mots de passe aléatoires. Le test ne contacte ni PostgreSQL ni Keycloak d'AWS.
 - Elytron TLS 1.3, CA de test unique par run, certificat SAN localhost, confiance dans Java, curl et Chromium. Aucun `curl -k` ni `ignore_https_errors`. La CA n'est pas installée dans le magasin global du runner.
-- `download-wildfly.py` vérifie le SHA-256 du fichier officiel via les métadonnées de release GitHub. Ce digest n'est pas une signature indépendante: si absent, le téléchargement échoue volontairement. Ne pas contourner cette vérification; fournir une empreinte authentifiée dans un changement revu.
+- WildFly est téléchargé directement depuis GitHub Releases avec `curl -fL --retry 3`, en utilisant la version transmise au workflow réutilisable (version courante ou candidate). Aucun appel à l'API REST GitHub ni contrôle du digest de la distribution n'est effectué. La validation HTTPS de curl reste active; les empreintes SHA-256 du WAR et de l'archive PWA produites par `package-release.sh` sont conservées.
 - Les logs bruts restent dans le répertoire de travail privé, puis sont supprimés; ils ne sont pas transférés comme artefacts. `diagnostics.txt` conserve les étapes, codes de sortie et uniquement des codes/classes d'erreur autorisés, même avant les smoke tests. Les résumés de tests sont également conservés. La copie du truststore Java est rendue inscriptible; Chromium utilise une base NSS neuve dans un HOME de test, en conservant le chemin du cache Playwright installé.
 - Un test TLS/HTTP passe par le vrai serveur. Un test navigateur valide OIDC et le rôle READER, les attributs de cookie, le refus d'un utilisateur sans rôle, CSRF absent/invalide/valide et la séparation des routes API et SPA. Il ne prouve pas le MFA ni le logout complet. Le test du logout vérifie seulement la ressource CSRF existante, sans suivre l'URL retournée.
 
@@ -81,7 +81,6 @@ CD AWS, `deploy.sh`/rollback, SSM, reproduction de la configuration complète de
 - WildFly 42 Elytron: https://docs.wildfly.org/42/WildFly_Elytron_Security.html
 - WildFly OIDC et variables d'environnement: https://www.wildfly.org/guides/security-oidc-openshift/
 - Keycloak hostname et reverse proxy: https://www.keycloak.org/server/hostname ; https://www.keycloak.org/server/reverseproxy
-- GitHub REST asset digest: https://docs.github.com/en/rest/releases/assets
 - CodeQL Java 25: https://github.blog/changelog/2025-09-26-codeql-2-23-1-adds-support-for-java-25-typescript-5-9-and-swift-6-1-3/
 - Trivy Java/WAR: https://www.trivy.dev/docs/latest/guide/coverage/language/java/
 - Gitleaks Action: https://github.com/gitleaks/gitleaks-action

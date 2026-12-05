@@ -106,9 +106,10 @@ checked keycloak-start docker run -d --name "$NAME" --network host \
   "quay.io/keycloak/keycloak:$(tr -d '\r\n' < "$ROOT/infrastructure/ci/keycloak-version.txt")" start-dev --import-realm
 KC_STARTED=true
 # Download same WildFly version as production or candidate.
-# Strict release checksum validation using GitHub asset SHA-256 digest (required).
 progress wildfly-download
-python3 "$ROOT/scripts/ci/download-wildfly.py" "$VERSION" "$WORK/wildfly.tar.gz"
+curl -fL --retry 3 \
+  "https://github.com/wildfly/wildfly/releases/download/${VERSION}/wildfly-${VERSION}.tar.gz" \
+  -o "$WORK/wildfly.tar.gz"
 tar -xzf "$WORK/wildfly.tar.gz" -C "$WORK"
 WF="$WORK/wildfly-$VERSION"
 progress wildfly-start

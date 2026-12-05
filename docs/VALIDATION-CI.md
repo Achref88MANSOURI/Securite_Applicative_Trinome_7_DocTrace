@@ -15,7 +15,7 @@ Date : 5 décembre 2026. Les tests suivants ont été exécutés dans le contene
 
 ## Non exécuté ici
 
-L'environnement de préparation ne dispose pas de Java 25 (Java 21 seulement), de Maven, de Docker, d'actionlint ni de ShellCheck. Aucun build Maven ou npm du projet, aucun lancement de WildFly ou Keycloak, aucune analyse Gitleaks/CodeQL/Trivy ni aucun test navigateur réel n'a été exécuté. Les assertions sont des tests à exécuter dans GitHub Actions; le résultat réel peut révéler des incompatibilités. Le digest de l'asset WildFly 42 et les images OCI doivent être résolus sur le runner; aucune valeur n'a été inventée. La configuration CLI n'a pas été validée par le parseur WildFly en local. La validation YAML ne garantit pas à elle seule la validité du workflow GitHub Actions.
+L'environnement de préparation ne dispose pas de Java 25 (Java 21 seulement), de Maven, de Docker, d'actionlint ni de ShellCheck. Aucun build Maven ou npm du projet, aucun lancement de WildFly ou Keycloak, aucune analyse Gitleaks/CodeQL/Trivy ni aucun test navigateur réel n'a été exécuté. Les assertions sont des tests à exécuter dans GitHub Actions; le résultat réel peut révéler des incompatibilités. Les images OCI doivent être résolues sur le runner; aucune valeur n'a été inventée. La configuration CLI n'a pas été validée par le parseur WildFly en local. La validation YAML ne garantit pas à elle seule la validité du workflow GitHub Actions.
 
 ## Critères du premier run
 
@@ -61,7 +61,7 @@ Le premier essai Maven utilisait un répertoire de cache inaccessible (`C:\.m2`)
 
 ### Limites et suite
 
-Docker, actionlint et ShellCheck ne sont pas disponibles dans cette session. Le scénario complet WildFly + conteneur Keycloak + Chromium, les scans Gitleaks/CodeQL/Trivy, le téléchargement WildFly avec contrôle du digest et le rendu Linux de `render-config.py` restent à exécuter sur le runner GitHub hébergé. La validation CLI en mode administration ne démontre pas le démarrage des services TLS, des filtres Undertow ni le parcours OIDC réel. Aucun workflow distant n'a été lancé.
+Docker, actionlint et ShellCheck ne sont pas disponibles dans cette session. Le scénario complet WildFly + conteneur Keycloak + Chromium, les scans Gitleaks/CodeQL/Trivy, le téléchargement WildFly et le rendu Linux de `render-config.py` restent à exécuter sur le runner GitHub hébergé. La validation CLI en mode administration ne démontre pas le démarrage des services TLS, des filtres Undertow ni le parcours OIDC réel. Aucun workflow distant n'a été lancé.
 
 Le dossier temporaire annoncé n'était pas présent dans le dépôt : la source a été retrouvée dans `Downloads/DocTrace_CI_DevSecOps`. Ses 16 fichiers sont intégrés à la racine selon leur arborescence; cette copie extérieure au dépôt et son ZIP ont été laissés en place. Aucun dossier temporaire du kit ne subsiste dans le dépôt.
 
@@ -102,3 +102,11 @@ Fichiers modifiés : `frontend/package-lock.json`, `scripts/ci/run-integration.s
 Les syntaxes des quatre scripts Bash, des fragments Python ajoutés et des trois YAML passent; `git diff --check` passe. Les contrôles locaux utilisent uniquement des fixtures temporaires, les artefacts construits et Trivy 0.76.0 natif téléchargé dans un dossier temporaire avec vérification du digest officiel. Aucun outil n'est ajouté au projet. Les appels Docker du script SCA sont remplacés uniquement dans le banc de test local par ce binaire, avec traduction des chemins montés.
 
 Docker, NSS Linux, Ubuntu 24.04 et le parcours complet WildFly–Keycloak–Chromium ne sont pas disponibles sur ce poste Windows. La correction d'intégration doit donc être validée sur un nouveau run GitHub Actions : vérifier chaque étape Java/NSS, le démarrage des deux services, les smoke tests et le navigateur, ainsi que l'artefact de diagnostic en cas d'échec. Les 26 tests Java du run initial n'ont pas été relancés pour cette correction sans changement de code Java ou de POM. Aucun run distant, changement de branche, commit, push ou accès AWS n'est effectué.
+
+## Simplification du téléchargement WildFly — 6 décembre 2026
+
+`run-integration.sh` utilise directement `curl -fL --retry 3` sur `https://github.com/wildfly/wildfly/releases/download/${VERSION}/wildfly-${VERSION}.tar.gz`. Le script `download-wildfly.py`, devenu sans appelant, est supprimé avec son interrogation de l'API REST GitHub et son contrôle du digest de la distribution. Aucun token, fichier de checksums ou autre mécanisme de téléchargement n'est ajouté.
+
+La version reste transmise par le workflow réutilisable : la CI choisit la version courante et `wildfly-upgrade.yml` transmet séparément les versions courante et candidate. Ces workflows restent inchangés. Le suivi `STEP wildfly-download`, l'extraction de l'archive et les diagnostics d'erreur sont conservés. La validation HTTPS de curl, les contrôles TLS/OIDC/RBAC/CSRF/SAST/SCA/Gitleaks et les SHA-256 des artefacts applicatifs restent inchangés.
+
+Vérifications locales : `bash -n` sur les quatre scripts shell et `git diff --check` réussissent. L'exécution du bloc réel avec curl/tar simulés confirme les URL dynamiques pour `42.0.0.Final` et une candidate fictive `43.0.1.Final`, ainsi que la propagation du code HTTP d'échec de curl (22), sans extraction après échec. Une requête HEAD réelle sur l'URL directe de la version configurée `42.0.0.Final`, avec suivi des redirections et validation HTTPS active, aboutit à HTTP 200. L'archive complète et le scénario d'intégration n'ont pas été exécutés à nouveau; leur validation reste à faire dans GitHub Actions. La comparaison avec `HEAD` confirme que tous les workflows et les autres blocs de sécurité/packaging sont inchangés. Aucun commit ni push.
