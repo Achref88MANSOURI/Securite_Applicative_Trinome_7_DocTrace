@@ -3,13 +3,13 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'config/wildfly-latest-version.txt'
-      - 'config/wildfly-current-version.txt'
+      - 'ci/config/wildfly-latest-version.txt'
+      - 'ci/config/wildfly-current-version.txt'
   pull_request:
     branches: [main]
     paths:
-      - 'config/wildfly-latest-version.txt'
-      - 'config/wildfly-current-version.txt'
+      - 'ci/config/wildfly-latest-version.txt'
+      - 'ci/config/wildfly-current-version.txt'
 permissions:
   contents: read
 concurrency:
@@ -28,8 +28,8 @@ jobs:
           persist-credentials: false
       - id: check
         run: |
-          current=$(tr -d '\r\n' < config/wildfly-current-version.txt)
-          candidate=$(tr -d '\r\n' < config/wildfly-latest-version.txt)
+          current=$(tr -d '\r\n' < ci/config/wildfly-current-version.txt)
+          candidate=$(tr -d '\r\n' < ci/config/wildfly-latest-version.txt)
           [[ $current =~ ^[0-9]+\.[0-9]+\.[0-9]+\.Final$ && $candidate =~ ^[0-9]+\.[0-9]+\.[0-9]+\.Final$ ]]
           printf 'current=%s\ncandidate=%s\n' "$current" "$candidate" >> "$GITHUB_OUTPUT"
           if [[ $current == "$candidate" ]]; then

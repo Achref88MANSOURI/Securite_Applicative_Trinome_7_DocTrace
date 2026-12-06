@@ -42,7 +42,7 @@ jobs:
       - name: Test disposable WildFly environment
         env:
           WILDFLY_VERSION: ${{ inputs.wildfly-version }}
-        run: bash scripts/ci/run-integration.sh "$WILDFLY_VERSION" test-input/backend/doctrace-api-0.1.0-SNAPSHOT.war test-input/frontend
+        run: bash ci/integration/run-integration.sh "$WILDFLY_VERSION" test-input/backend/doctrace-api-0.1.0-SNAPSHOT.war test-input/frontend
       - name: Save sanitized test summaries
         if: always()
         uses: actions/upload-artifact@v4

@@ -424,6 +424,8 @@ Ce snapshot est une **sauvegarde de configuration**, pas une sauvegarde des fich
 
 ### 8.6 Scripts du professeur
 
+> Mise à jour structurelle du 6 décembre 2026 : les noms ci-dessous décrivent l'archive reçue à l'époque. Les trois scripts originaux ont été supprimés du dépôt, sans copie ni archivage. La CI utilise uniquement `ci/deployment/wildfly.cli.in`; voir la [documentation actuelle](../ci/README.md). Les demandes de copie et recommandations de versionnement des originaux dans ce journal sont historiques.
+
 Archive fournie : **`Atelier_Sécurité_Applicative_-_Semaine_4(1).zip`**.
 
 Elle contient exactement :

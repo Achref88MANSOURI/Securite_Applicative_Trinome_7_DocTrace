@@ -118,7 +118,7 @@ jobs:
           output: sarif
           upload: never
       - name: Enforce SAST policy
-        run: python3 scripts/ci/sarif-gate.py sarif
+        run: python3 ci/security/sarif-gate.py sarif
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -140,7 +140,7 @@ jobs:
           name: doctrace-api-war
           path: scan-input/backend
       - name: Scan packaged WAR and npm lockfile
-        run: bash scripts/ci/scan-dependencies.sh
+        run: bash ci/security/scan-dependencies.sh
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -159,7 +159,7 @@ jobs:
           persist-credentials: false
       - id: resolve
         run: |
-          version=$(tr -d '\r\n' < config/wildfly-current-version.txt)
+          version=$(tr -d '\r\n' < ci/config/wildfly-current-version.txt)
           [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+\.Final$ ]]
           echo "wildfly=$version" >> "$GITHUB_OUTPUT"
   wildfly-integration:
@@ -195,7 +195,7 @@ jobs:
       - name: Bundle tested artifacts
         env:
           WILDFLY_VERSION: ${{ needs.version.outputs.wildfly }}
-        run: bash scripts/ci/package-release.sh release-input/backend/doctrace-api-0.1.0-SNAPSHOT.war release-input/frontend release
+        run: bash ci/release/package-release.sh release-input/backend/doctrace-api-0.1.0-SNAPSHOT.war release-input/frontend release
       - uses: actions/upload-artifact@v4
         with:
           name: doctrace-release-${{ github.sha }}

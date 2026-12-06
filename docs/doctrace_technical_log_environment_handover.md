@@ -420,6 +420,8 @@ This snapshot is a **configuration backup**, not a backup of the React files or 
 
 ### 8.6 Professor's Scripts
 
+> Structural update, December 6, 2026: the names below describe the archive originally received. The three original scripts have been removed from the repository, without copying or archiving them. CI uses only `ci/deployment/wildfly.cli.in`; see the [current CI documentation](../ci/README.md). Requests to copy or version the originals elsewhere in this historical log are superseded.
+
 Provided archive: **`Atelier_Sécurité_Applicative_-_Semaine_4(1).zip`**.
 
 It contains exactly:

@@ -60,8 +60,12 @@ progress ephemeral-certificates
 export CI_TLS_PASSWORD=$(openssl rand -hex 24)
 export CI_READER_PASSWORD=$(openssl rand -hex 24)
 export CI_DENIED_PASSWORD=$(openssl rand -hex 24)
+CI_READER_TOTP_SECRET=$(python3 -c 'import base64,secrets; print(base64.b32encode(secrets.token_bytes(20)).decode())')
+CI_DENIED_TOTP_SECRET=$(python3 -c 'import base64,secrets; print(base64.b32encode(secrets.token_bytes(20)).decode())')
+KC_BOOTSTRAP_ADMIN_PASSWORD=$(openssl rand -hex 24)
+export CI_READER_TOTP_SECRET CI_DENIED_TOTP_SECRET KC_BOOTSTRAP_ADMIN_PASSWORD
 export OIDC_PROVIDER_URL=https://localhost:8443/auth/realms/doctrace
-for secret in "$CI_TLS_PASSWORD" "$CI_READER_PASSWORD" "$CI_DENIED_PASSWORD"; do echo "::add-mask::$secret"; done
+for secret in "$CI_TLS_PASSWORD" "$CI_READER_PASSWORD" "$CI_DENIED_PASSWORD" "$CI_READER_TOTP_SECRET" "$CI_DENIED_TOTP_SECRET" "$KC_BOOTSTRAP_ADMIN_PASSWORD"; do echo "::add-mask::$secret"; done
 # A real trust chain, unique to this job. No -k / trust-all.
 openssl req -x509 -newkey rsa:3072 -nodes -sha256 -days 2 -subj '/CN=DocTrace ephemeral CI CA' -addext 'basicConstraints=critical,CA:TRUE' -addext 'keyUsage=critical,keyCertSign,cRLSign' -keyout "$WORK/ca.key" -out "$WORK/ca.crt" 2>/dev/null
 openssl req -new -newkey rsa:2048 -nodes -subj '/CN=localhost' -keyout "$WORK/server.key" -out "$WORK/server.csr" 2>/dev/null
@@ -94,7 +98,7 @@ checked nss-ca-import /usr/bin/certutil -A -a -d "$NSS_DB" -n 'DocTrace CI CA' -
 checked nss-ca-verification /usr/bin/certutil -L -d "$NSS_DB" -n 'DocTrace CI CA'
 progress render-configuration
 mkdir "$WORK/acme"; printf 'doctrace-acme-ci\n' > "$WORK/acme/probe"; chmod 644 "$WORK/acme/probe"
-python3 "$ROOT/scripts/ci/render-config.py" "$WORK" "$FRONT"
+python3 "$ROOT/ci/integration/render-config.py" "$WORK" "$FRONT"
 # Host network: Keycloak listens ONLY on runner loopback; start-dev only for tests.
 # Docker daemon mounts the realm dir directly; it need not traverse the 0700 parent.
 checked keycloak-start docker run -d --name "$NAME" --network host \
@@ -102,8 +106,14 @@ checked keycloak-start docker run -d --name "$NAME" --network host \
   -e KC_HOSTNAME=https://localhost:8443/auth -e KC_HOSTNAME_STRICT=true \
   -e KC_PROXY_HEADERS=xforwarded -e KC_PROXY_TRUSTED_ADDRESSES=127.0.0.1/32 \
   -e KC_CACHE=local \
+  -e KC_BOOTSTRAP_ADMIN_USERNAME=ci-verifier -e KC_BOOTSTRAP_ADMIN_PASSWORD \
   -v "$WORK/realm:/opt/keycloak/data/import:ro" \
-  "quay.io/keycloak/keycloak:$(tr -d '\r\n' < "$ROOT/infrastructure/ci/keycloak-version.txt")" start-dev --import-realm
+  "quay.io/keycloak/keycloak:$(tr -d '\r\n' < "$ROOT/ci/config/keycloak-version.txt")" start-dev --import-realm \
+  --spi-password-hashing--provider-default=argon2 \
+  --spi-password-hashing--argon2--type=id \
+  --spi-password-hashing--argon2--memory=32768 \
+  --spi-password-hashing--argon2--iterations=5 \
+  --spi-password-hashing--argon2--parallelism=1
 KC_STARTED=true
 # Download same WildFly version as production or candidate.
 progress wildfly-download
@@ -123,6 +133,46 @@ progress wildfly-readiness
 wait_for 90 ready_wf
 progress keycloak-readiness
 wait_for 120 ready_kc
+# Inspect persisted metadata only, using a disposable master-realm admin on container loopback.
+# Neither credentials, hashes, salts nor the admin token are printed or uploaded.
+checked keycloak-credential-inspection-login docker exec "$NAME" sh -c '
+  umask 077
+  /opt/keycloak/bin/kcadm.sh config credentials --server http://127.0.0.1:8180 \
+    --realm master --user ci-verifier --password "$KC_BOOTSTRAP_ADMIN_PASSWORD" \
+    --config /tmp/doctrace-ci-kcadm.config
+'
+progress keycloak-credential-verification
+for user in ci-reader ci-denied; do
+  docker exec "$NAME" /opt/keycloak/bin/kcadm.sh get "users/$user/credentials" -r doctrace \
+    --fields type,credentialData --config /tmp/doctrace-ci-kcadm.config \
+    > "$WORK/$user-credentials.json" 2> "$WORK/credential-inspection.log"
+done
+docker exec "$NAME" /opt/keycloak/bin/kcadm.sh get realms/doctrace \
+  --fields passwordPolicy,otpPolicyType,otpPolicyAlgorithm,otpPolicyDigits,otpPolicyPeriod,otpPolicyLookAheadWindow,otpPolicyCodeReusable,browserFlow \
+  --config /tmp/doctrace-ci-kcadm.config > "$WORK/realm-policy.json" 2> "$WORK/credential-inspection.log"
+python3 - "$WORK" <<'PYCREDENTIALS' | tee -a "$LOG_DIR/diagnostics.txt"
+import json,pathlib,sys
+work=pathlib.Path(sys.argv[1])
+def require(condition,message):
+    if not condition: raise SystemExit(message)
+policy=json.loads((work/'realm-policy.json').read_text())
+for key,value in {'otpPolicyType':'totp','otpPolicyAlgorithm':'HmacSHA1','otpPolicyDigits':6,
+                  'otpPolicyPeriod':30,'otpPolicyLookAheadWindow':0,'otpPolicyCodeReusable':False,'browserFlow':'ci-browser'}.items():
+    require(policy.get(key)==value,'Unexpected persisted realm policy: '+key)
+require('hashAlgorithm(argon2)' in policy.get('passwordPolicy',''),'Argon2 realm policy missing')
+for user in ('ci-reader','ci-denied'):
+    credentials=json.loads((work/f'{user}-credentials.json').read_text())
+    passwords=[c for c in credentials if c['type']=='password']; otps=[c for c in credentials if c['type']=='otp']
+    require(len(passwords)==1 and len(otps)==1,'Missing password or TOTP credential for '+user)
+    data=json.loads(passwords[0]['credentialData']); params=data.get('additionalParameters',{})
+    require(data.get('algorithm')=='argon2' and data.get('hashIterations')==5,'Incorrect persisted password algorithm/iterations')
+    for key,value in {'type':'id','memory':'32768','parallelism':'1'}.items():
+        require(params.get(key)==[value],'Incorrect persisted Argon2 parameter: '+key)
+    otp=json.loads(otps[0]['credentialData'])
+    for key,value in {'subType':'totp','algorithm':'HmacSHA1','digits':6,'period':30,'secretEncoding':'BASE32'}.items():
+        require(otp.get(key)==value,'Incorrect persisted TOTP parameter: '+key)
+print('PASS persisted credentials: Argon2id m=32768 KiB t=5 p=1; TOTP SHA1/6/30, window=0, reuse=false (both test users)')
+PYCREDENTIALS
 # CLI file contains only ephemeral passwords; do not print it or upload it.
 progress wildfly-configuration
 cli --file="$WORK/configure.cli" > "$WORK/cli.log" 2>&1
@@ -135,8 +185,8 @@ export CI_CA_CERT="$WORK/ca.crt"
 progress https-health
 wait_for 60 curl -fsS --max-time 5 --cacert "$CI_CA_CERT" https://localhost:8443/api/health
 progress smoke-tests
-bash "$ROOT/scripts/ci/smoke-tests.sh" | tee "$LOG_DIR/smoke.txt"
+bash "$ROOT/ci/tests/smoke-tests.sh" | tee "$LOG_DIR/smoke.txt"
 progress browser-tests
-HOME="$BROWSER_HOME" PLAYWRIGHT_BROWSERS_PATH="$BROWSER_CACHE" python3 "$ROOT/scripts/ci/browser-tests.py" | tee "$LOG_DIR/browser.txt"
+HOME="$BROWSER_HOME" PLAYWRIGHT_BROWSERS_PATH="$BROWSER_CACHE" python3 "$ROOT/ci/tests/browser-tests.py" | tee "$LOG_DIR/browser.txt"
 progress complete
 # The application itself is never rebuilt or altered by this job.
