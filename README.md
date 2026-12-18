@@ -46,10 +46,12 @@ Nous sommes trois élèves ingénieurs de **SUP’COM**, option **CySeD** :
 
 ## Documentation
 
-Les documents de conception et d'analyse de sécurité sont disponibles dans le dossier [`doc/`](./doc/) :
+Les documents de conception et d'analyse de sécurité sont disponibles dans le dossier [`docs/`](./docs/) :
 
 - **Cahier des charges (CDC)** : contexte, besoins fonctionnels et architecture envisagée.
 - **Recueil des exigences de sécurité (SRE)** : objectifs de protection, scénarios d'abus, exigences et critères de vérification.
+
+Les ressources du pipeline sont centralisées dans [`ci/`](./ci/) : [documentation CI](./ci/README.md) et [rapports de validation](./ci/VALIDATION.md).
 
 ## État du projet
 

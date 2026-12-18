@@ -1,0 +1,36 @@
+# Profil EXCLUSIVEMENT pour une instance WildFly vierge, jetable.
+# Les paramètres @...@ sont substitués par run-integration.sh.
+# Le script du professeur default-host.cli est adapté au mono-hôte DocTrace.
+# Aucun CORS global, aucun fallback sur API/Keycloak, aucun secret de production.
+batch
+/subsystem=elytron/key-store=doctraceCiKS:add(path="@KEYSTORE@",type=PKCS12,credential-reference={clear-text="@TLS_PASSWORD@"})
+/subsystem=elytron/key-manager=doctraceCiKM:add(key-store=doctraceCiKS,alias-filter=doctrace-ci,credential-reference={clear-text="@TLS_PASSWORD@"})
+/subsystem=elytron/server-ssl-context=doctraceCiSSC:add(key-manager=doctraceCiKM,protocols=["TLSv1.3"],cipher-suite-names="TLS_AES_256_GCM_SHA384:TLS_AES_128_GCM_SHA256")
+/subsystem=undertow/server=default-server/https-listener=https:write-attribute(name=ssl-context,value=doctraceCiSSC)
+/subsystem=undertow/server=default-server/https-listener=https:write-attribute(name=proxy-address-forwarding,value=false)
+/subsystem=undertow/server=default-server/http-listener=default:write-attribute(name=proxy-address-forwarding,value=false)
+/subsystem=undertow/configuration=handler/file=welcome-content:write-attribute(name=path,value="@FRONTEND@")
+/subsystem=undertow/configuration=handler/file=welcome-content:write-attribute(name=directory-listing,value=false)
+/subsystem=undertow/configuration=handler/file=welcome-content:write-attribute(name=follow-symlink,value=false)
+/subsystem=undertow/server=default-server/host=default-host:write-attribute(name=alias,value=["localhost"])
+/subsystem=undertow/configuration=filter/response-header=hsts-header:add(header-name=Strict-Transport-Security,header-value="max-age=63072000")
+/subsystem=undertow/server=default-server/host=default-host/filter-ref=hsts-header:add(predicate="secure")
+/subsystem=undertow/configuration=filter/rewrite=http-to-https:add(target="https://localhost:8443%U%q",redirect=true)
+/subsystem=undertow/server=default-server/host=default-host/filter-ref=http-to-https:add(predicate="not secure and not path-prefix(/.well-known/acme-challenge)",priority=100)
+/subsystem=undertow/configuration=filter/response-header=content-type-options:add(header-name=X-Content-Type-Options,header-value=nosniff)
+/subsystem=undertow/server=default-server/host=default-host/filter-ref=content-type-options:add(predicate="not path-prefix(/api) and not path-prefix(/auth)")
+/subsystem=undertow/configuration=filter/response-header=cache-control:add(header-name=Cache-Control,header-value="private, no-store")
+/subsystem=undertow/server=default-server/host=default-host/filter-ref=cache-control:add(predicate="not path-prefix(/api) and not path-prefix(/auth)")
+# Fallback ciblé sur une route SPA explicite; élargir après ajout de routes React.
+/subsystem=undertow/configuration=filter/rewrite=spa-route:add(target="/index.html",redirect=false)
+/subsystem=undertow/server=default-server/host=default-host/filter-ref=spa-route:add(predicate="secure and method(GET) and path(/dashboard) and contains(value=%{i,Accept},search=\"text/html\")")
+/subsystem=undertow/configuration=handler/file=acme-content:add(path="@ACME@",directory-listing=false,follow-symlink=false)
+/subsystem=undertow/server=default-server/host=default-host/location=\/.well-known\/acme-challenge:add(handler=acme-content)
+/socket-binding-group=standard-sockets/remote-destination-outbound-socket-binding=keycloak-backend:add(host=127.0.0.1,port=8180)
+/subsystem=undertow/configuration=handler/reverse-proxy=keycloak-proxy:add(reuse-x-forwarded-header=false)
+/subsystem=undertow/configuration=handler/reverse-proxy=keycloak-proxy/host=keycloak:add(outbound-socket-binding=keycloak-backend,scheme=http,path=/)
+/subsystem=undertow/server=default-server/host=default-host/location=\/auth:add(handler=keycloak-proxy)
+/subsystem=undertow/configuration=filter/expression-filter=keycloak-clean-headers:add(expression="clear(attribute=\"%{i,Forwarded}\"); clear(attribute=\"%{i,X-Forwarded-For}\"); clear(attribute=\"%{i,X-Forwarded-Host}\"); clear(attribute=\"%{i,X-Forwarded-Proto}\"); clear(attribute=\"%{i,X-Forwarded-Port}\"); clear(attribute=\"%{i,X-Forwarded-Prefix}\"); clear(attribute=\"%{i,X-Real-IP}\")")
+/subsystem=undertow/server=default-server/host=default-host/filter-ref=keycloak-clean-headers:add(predicate="path-prefix(/auth)",priority=90)
+/subsystem=undertow/server=default-server/host=default-host/setting=access-log:add(prefix=doctrace-access,pattern="%t %m %U %s")
+run-batch
