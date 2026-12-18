@@ -12,8 +12,8 @@ concurrency:
 jobs:
   backend:
     name: Backend - Java 25 / Maven
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    runs-on: ubuntu-26.04
+
     steps:
       - uses: actions/checkout@v7
         with:
@@ -41,8 +41,8 @@ jobs:
           retention-days: 7
   frontend:
     name: Frontend - React / PWA
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    runs-on: ubuntu-26.04
+
     defaults:
       run:
         working-directory: frontend
@@ -72,7 +72,7 @@ jobs:
           retention-days: 14
   secrets:
     name: Security - Gitleaks
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
@@ -96,6 +96,13 @@ jobs:
             build-mode: manual
           - language: javascript-typescript
             build-mode: none
+
+  wildfly-integration:
+    name: Integration - WildFly 42
+    runs-on: ubuntu-26.04
+    needs: backend
+    timeout-minutes: 15
+
     steps:
       - uses: actions/checkout@v7
         with:

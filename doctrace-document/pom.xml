@@ -20,7 +20,11 @@
         <dependency>
             <groupId>com.doctrace</groupId>
             <artifactId>doctrace-core</artifactId>
-            <version>${project.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>org.apache.pdfbox</groupId>
+            <artifactId>pdfbox</artifactId>
         </dependency>
     </dependencies>
 
