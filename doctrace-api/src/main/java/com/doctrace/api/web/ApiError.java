@@ -21,6 +21,7 @@ public enum ApiError {
     UNAUTHENTICATED(401, "Unauthorized"),
     FORBIDDEN(403, "Forbidden"),
     NOT_FOUND(404, "Not Found"),
+    CONFLICT(409, "Conflict"),
     PAYLOAD_TOO_LARGE(413, "Content Too Large"),
     FILE_REJECTED(422, "Unprocessable Content"),
     TOO_MANY_REQUESTS(429, "Too Many Requests"),

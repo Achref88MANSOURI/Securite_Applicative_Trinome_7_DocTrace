@@ -18,4 +18,7 @@ public interface AccessGrants {
 
     /** Every grant, active or not, for this user and document. */
     List<AccessGrant> find(DocumentId documentId, UserId grantee);
+
+    /** Every grant, active or not, for this document. */
+    List<AccessGrant> findByDocument(DocumentId documentId);
 }

@@ -46,4 +46,14 @@ public final class InMemoryAccessGrants implements AccessGrants {
                 .filter(g -> g.documentId().equals(documentId) && g.grantee().equals(grantee))
                 .toList();
     }
+
+    @Override
+    public List<AccessGrant> findByDocument(DocumentId documentId) {
+        if (documentId == null) {
+            return List.of();
+        }
+        return grants.values().stream()
+                .filter(g -> g.documentId().equals(documentId))
+                .toList();
+    }
 }

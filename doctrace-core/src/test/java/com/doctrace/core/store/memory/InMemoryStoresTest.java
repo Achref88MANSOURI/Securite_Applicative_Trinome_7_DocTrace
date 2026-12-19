@@ -44,6 +44,7 @@ class InMemoryStoresTest {
         assertEquals(first, catalog.find(id).orElseThrow());
         assertThrows(ConflictException.class, () -> catalog.add(version(id)));
         assertEquals(first, catalog.find(id).orElseThrow());
+        assertEquals(List.of(first), catalog.findAll());
         assertTrue(catalog.find(DocumentId.random()).isEmpty());
         assertTrue(catalog.find(null).isEmpty());
     }

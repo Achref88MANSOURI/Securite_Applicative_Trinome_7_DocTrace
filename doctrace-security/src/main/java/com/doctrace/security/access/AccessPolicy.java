@@ -11,6 +11,8 @@ import com.doctrace.core.store.AccountDirectory;
 import com.doctrace.core.store.DocumentCatalog;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
@@ -98,5 +100,52 @@ public final class AccessPolicy {
             return AccessDecision.deny(DenialReason.CLEARANCE_TOO_LOW);
         }
         return AccessDecision.allow(document.get());
+    }
+
+    /** Whether the account may see its document catalogue. */
+    public boolean mayListDocuments(UserId caller) {
+        Optional<Account> account = caller == null ? Optional.empty() : accounts.find(caller);
+        return account.filter(Account::active)
+                .map(a -> a.hasRole(Role.PUBLISHER) || a.hasRole(Role.READER))
+                .orElse(false);
+    }
+
+    /**
+     * Owned documents are visible to their publisher for access management. Other documents
+     * are visible only when the caller can currently download them.
+     */
+    public List<DocumentVersion> listVisibleDocuments(UserId caller) {
+        if (!mayListDocuments(caller)) {
+            return List.of();
+        }
+        return catalog.findAll().stream()
+                .filter(document -> document.owner().equals(caller)
+                        || decideDownload(caller, document.documentId()).allowed())
+                .sorted(Comparator.comparing(DocumentVersion::publishedAt).reversed())
+                .toList();
+    }
+
+    /** Only an active publisher who owns the document may manage its grants. */
+    public boolean mayManageGrants(UserId caller, DocumentId documentId) {
+        if (caller == null || documentId == null) {
+            return false;
+        }
+        Optional<Account> account = accounts.find(caller);
+        Optional<DocumentVersion> document = catalog.find(documentId);
+        return account.filter(Account::active).map(a -> a.hasRole(Role.PUBLISHER)).orElse(false)
+                && document.map(d -> d.owner().equals(caller)).orElse(false);
+    }
+
+    /** A grant can be issued only to an active reader/publisher whose clearance covers the document. */
+    public boolean mayReceiveGrant(UserId grantee, DocumentId documentId) {
+        if (grantee == null || documentId == null) {
+            return false;
+        }
+        Optional<Account> account = accounts.find(grantee);
+        Optional<DocumentVersion> document = catalog.find(documentId);
+        return account.filter(Account::active)
+                .filter(a -> a.roles().stream().anyMatch(DOWNLOAD_ROLES::contains))
+                .flatMap(a -> document.filter(d -> a.clearance().covers(d.classification())))
+                .isPresent();
     }
 }

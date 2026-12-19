@@ -96,13 +96,6 @@ jobs:
             build-mode: manual
           - language: javascript-typescript
             build-mode: none
-
-  wildfly-integration:
-    name: Integration - WildFly 42
-    runs-on: ubuntu-26.04
-    needs: backend
-    timeout-minutes: 15
-
     steps:
       - uses: actions/checkout@v7
         with:
@@ -133,6 +126,7 @@ jobs:
           path: sarif/*.sarif
           if-no-files-found: warn
           retention-days: 7
+
   sca:
     name: Security - SCA and SBOM
     needs: backend

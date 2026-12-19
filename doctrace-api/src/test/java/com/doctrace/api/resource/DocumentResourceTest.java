@@ -52,13 +52,17 @@ class DocumentResourceTest {
     }
 
     private DocumentId publishAndGrant(byte[] pdf) {
+        DocumentId id = publishAndGetId(pdf);
+        api.services.grants().add(AccessGrant.of(id, RestHarness.READER, Instant.now().minusSeconds(60), null));
+        return id;
+    }
+
+    private DocumentId publishAndGetId(byte[] pdf) {
         TextResponse r = publish(pdf);
         assertEquals(201, r.getStatus(), r.getContentAsString());
         Matcher m = Pattern.compile("\"documentId\":\"([0-9a-f-]{36})\"").matcher(r.getContentAsString());
         assertTrue(m.find());
-        DocumentId id = DocumentId.parse(m.group(1));
-        api.services.grants().add(AccessGrant.of(id, RestHarness.READER, Instant.now().minusSeconds(60), null));
-        return id;
+        return DocumentId.parse(m.group(1));
     }
 
     private static void assertSecurityHeaders(TextResponse r) {
@@ -94,6 +98,66 @@ class DocumentResourceTest {
         assertSecurityHeaders(r);
         assertTrue(api.services.auditLog().readAll().stream().anyMatch(e -> e.type() == AuditEventType.PUBLICATION
                 && "SCAN_SKIPPED_DEV".equals(e.detail())), "the dev switch is visible in the audit log");
+    }
+
+    @Test
+    void aPublisherListsOnlyOwnedDocumentsAndCanManageTheirGrants() {
+        DocumentId id = publishAndGetId(IssueFixture.pdf(1));
+        TextResponse list = api.get("/documents", RestHarness.PUBLISHER);
+
+        assertEquals(200, list.getStatus(), list.getContentAsString());
+        assertTrue(list.getContentAsString().contains("\"documentId\":\"" + id + "\""));
+        assertTrue(list.getContentAsString().contains("\"owned\":true"));
+        assertTrue(list.getContentAsString().contains("\"downloadable\":false"));
+        assertEquals(404, api.get("/documents/" + id + "/grants", RestHarness.READER).getStatus());
+    }
+
+    @Test
+    void anAuthorisedReaderListsOnlyDocumentsWithAnActiveGrant() {
+        DocumentId allowed = publishAndGrant(IssueFixture.pdf(1));
+        DocumentId denied = publishAndGetId(IssueFixture.pdf(2));
+
+        TextResponse list = api.get("/documents", RestHarness.READER);
+
+        assertEquals(200, list.getStatus(), list.getContentAsString());
+        assertTrue(list.getContentAsString().contains("\"documentId\":\"" + allowed + "\""));
+        assertFalse(list.getContentAsString().contains("\"documentId\":\"" + denied + "\""));
+        assertTrue(list.getContentAsString().contains("\"downloadable\":true"));
+    }
+
+    @Test
+    void publisherCanCreateInspectAndRevokeAnExplicitGrant() throws Exception {
+        DocumentId id = publishAndGetId(IssueFixture.pdf(1));
+        byte[] request = "{\"grantee\":\"reader-a\"}".getBytes(StandardCharsets.UTF_8);
+
+        TextResponse created = api.post("/documents/" + id + "/grants", RestHarness.PUBLISHER,
+                "application/json", request);
+
+        assertEquals(201, created.getStatus(), created.getContentAsString());
+        assertTrue(created.getContentAsString().contains("\"grantee\":\"reader-a\""));
+        assertEquals(409, api.post("/documents/" + id + "/grants", RestHarness.PUBLISHER,
+                "application/json", request).getStatus());
+        assertEquals(200, api.get("/documents/" + id + "/grants", RestHarness.PUBLISHER).getStatus());
+        assertEquals(200, api.get("/documents/" + id + "/download", RestHarness.READER).getStatus());
+
+        Matcher grantId = Pattern.compile("\"grantId\":\"([0-9a-f-]{36})\"").matcher(created.getContentAsString());
+        assertTrue(grantId.find());
+        TextResponse revoked = api.call(org.jboss.resteasy.mock.MockHttpRequest
+                .delete("/documents/" + id + "/grants/" + grantId.group(1))
+                .header(TestIdentityFilter.HEADER, RestHarness.PUBLISHER.value()));
+
+        assertEquals(204, revoked.getStatus());
+        assertEquals(404, api.get("/documents/" + id + "/download", RestHarness.READER).getStatus());
+    }
+
+    @Test
+    void grantCreationRejectsUnknownAccountsAndMalformedBodies() {
+        DocumentId id = publishAndGetId(IssueFixture.pdf(1));
+
+        assertEquals(404, api.post("/documents/" + id + "/grants", RestHarness.PUBLISHER,
+                "application/json", "{\"grantee\":\"unknown-user\"}".getBytes(StandardCharsets.UTF_8)).getStatus());
+        assertEquals(400, api.post("/documents/" + id + "/grants", RestHarness.PUBLISHER,
+                "application/json", "{\"grantee\":false}".getBytes(StandardCharsets.UTF_8)).getStatus());
     }
 
     @Test

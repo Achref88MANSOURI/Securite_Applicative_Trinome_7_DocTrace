@@ -22,6 +22,7 @@ import java.util.function.Function;
  *   <li>{@code doctrace.keystore.passwordFile}: absolute path of a file holding its password;</li>
  *   <li>{@code doctrace.keystore.kekAlias} and {@code doctrace.keystore.hmacAlias}: entry names
  *       (defaults {@code doctrace-kek} and {@code doctrace-hmac});</li>
+ *   <li>{@code doctrace.accounts.file}: external server-side account/role/clearance mappings;</li>
  *   <li>{@code doctrace.dev.allowUnscannedUploads}: development switch, off unless exactly {@code true}.</li>
  * </ul>
  * The password file is an interim measure; an Elytron credential store replaces it later.
@@ -29,12 +30,14 @@ import java.util.function.Function;
 public record DocTraceConfig(
         Optional<Path> keystore,
         Optional<Path> passwordFile,
+        Optional<Path> accountsFile,
         String kekAlias,
         String hmacAlias,
         boolean allowUnscannedUploads) {
 
     public static final String KEYSTORE = "doctrace.keystore.path";
     public static final String PASSWORD_FILE = "doctrace.keystore.passwordFile";
+    public static final String ACCOUNTS_FILE = "doctrace.accounts.file";
     public static final String KEK_ALIAS = "doctrace.keystore.kekAlias";
     public static final String HMAC_ALIAS = "doctrace.keystore.hmacAlias";
     public static final String ALLOW_UNSCANNED_UPLOADS = "doctrace.dev.allowUnscannedUploads";
@@ -47,6 +50,7 @@ public record DocTraceConfig(
         return new DocTraceConfig(
                 path(properties.apply(KEYSTORE)),
                 path(properties.apply(PASSWORD_FILE)),
+                path(properties.apply(ACCOUNTS_FILE)),
                 orDefault(properties.apply(KEK_ALIAS), "doctrace-kek"),
                 orDefault(properties.apply(HMAC_ALIAS), "doctrace-hmac"),
                 "true".equals(properties.apply(ALLOW_UNSCANNED_UPLOADS)));

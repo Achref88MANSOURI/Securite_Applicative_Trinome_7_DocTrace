@@ -14,7 +14,7 @@ export default defineConfig({
         name: 'DocTrace',
         short_name: 'DocTrace',
         description: 'Plateforme de traçabilité et de vérification documentaire',
-        theme_color: '#0f172a',
+        theme_color: '#28734e',
         background_color: '#ffffff',
         display: 'standalone',
         start_url: '.',

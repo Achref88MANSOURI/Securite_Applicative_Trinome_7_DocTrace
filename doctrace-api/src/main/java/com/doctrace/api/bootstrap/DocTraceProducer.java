@@ -28,7 +28,11 @@ public class DocTraceProducer {
     @PostConstruct
     void start() {
         ThreadFactory threads = managedThreads != null ? managedThreads : Executors.defaultThreadFactory();
-        services = DocTraceServices.build(DocTraceConfig.fromSystemProperties(), Clock.systemUTC(), threads);
+        DocTraceConfig config = DocTraceConfig.fromSystemProperties();
+        services = DocTraceServices.build(config, Clock.systemUTC(), threads);
+        if (config.accountsFile().isEmpty()) {
+            LOG.warning("No DocTrace account mapping configured; document operations will be denied.");
+        }
         services.unavailableReason().ifPresent(reason ->
                 LOG.severe("DocTrace is NOT serving documents: " + reason));
         if (services.scanningSkipped()) {

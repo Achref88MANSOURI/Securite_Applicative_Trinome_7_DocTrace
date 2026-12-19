@@ -46,13 +46,13 @@ Les noms ci-dessous décrivent uniquement l'origine historique des adaptations. 
 
 | Script de l'atelier | Décision CI |
 |---|---|
-| `default-host.cli` | Reprise de file handler, alias, HSTS, redirection HTTPS, nosniff et cache; routage SPA ciblé sur `/dashboard` avec réécriture interne et réponse 200; exception ACME. |
+| `default-host.cli` | Reprise de file handler, alias, HSTS, redirection HTTPS, nosniff et cache; routage SPA ciblé sur `/dashboard` et `/login` avec réécriture interne et réponse 200; exception ACME. |
 | `add-host.cli` | Non utilisé: un seul virtual host dans l'architecture DocTrace. |
 | `add-api.cli` | Reprise de la journalisation; pas de virtual host API supplémentaire, puisque `jboss-web.xml` fixe `/api`. Le WAR est déployé par la CLI. |
 
 Le profil `ci/deployment/wildfly.cli.in` est intentionnellement conçu pour une installation vierge, jetable. Il utilise un batch et **n'est pas idempotent sur une instance existante**: le rejouer sur la VM actuelle provoquerait des conflits de ressources. Pour l'infrastructure AWS, un futur profil convergent (read-resource / add ou write-attribute) devra être construit à partir d'une exportation vérifiée de son modèle de management. La CI crée une instance vierge à chaque exécution, ce qui garantit l'absence de doublons sans complexifier le script. Ne jamais appliquer ce profil à AWS.
 
-CORS global supprimé: `/`, `/api`, `/auth` ont la même origine. HSTS max-age 63072000 sans includeSubDomains/preload. Les logs ne contiennent pas la query string. La SPA ne doit pas absorber les erreurs API, les ressources manquantes ou les routes Keycloak. L'allowlist de routes SPA contient pour l'instant `/dashboard`; l'élargir uniquement lorsque les routes React sont définies. Le fichier de test ne prétend pas vérifier que le contenu métier du dashboard est développé.
+CORS global supprimé: `/`, `/api`, `/auth` ont la même origine. HSTS max-age 63072000 sans includeSubDomains/preload. Les logs ne contiennent pas la query string. La SPA ne doit pas absorber les erreurs API, les ressources manquantes ou les routes Keycloak. L'allowlist SPA contient uniquement `/dashboard` et `/login`; seules les routes React explicitement définies sont réécrites vers `index.html`.
 
 ## Environnement d'intégration
 

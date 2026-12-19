@@ -21,6 +21,7 @@ import com.doctrace.core.store.memory.InMemoryDocumentCatalog;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -181,6 +182,30 @@ class AccessPolicyTest {
 
         account(OWNER, Set.of(Role.PUBLISHER), 1, false);
         assertEquals(DenialReason.ACCOUNT_INACTIVE, policy.decidePublication(OWNER).reason());
+    }
+
+    @Test
+    void publishersSeeOwnedDocumentsAndCanManageTheirGrants() {
+        account(OWNER, Set.of(Role.PUBLISHER), 2, true);
+
+        assertEquals(List.of(catalog.find(doc).orElseThrow()), policy.listVisibleDocuments(OWNER));
+        assertTrue(policy.mayListDocuments(OWNER));
+        assertTrue(policy.mayManageGrants(OWNER, doc));
+        assertTrue(policy.mayReceiveGrant(READER, doc));
+    }
+
+    @Test
+    void readersSeeOnlyDocumentsWithAnActiveGrantAndEnoughClearance() {
+        DocumentId other = DocumentId.random();
+        catalog.add(new DocumentVersion(other, VersionId.random(), OWNER, DocumentFormat.PDF, 100,
+                new Sha256Digest(new byte[32]), new ConfidentialityLevel(1), NOW));
+
+        assertEquals(List.of(catalog.find(doc).orElseThrow()), policy.listVisibleDocuments(READER));
+        assertFalse(policy.mayManageGrants(READER, doc));
+
+        account(READER, Set.of(Role.READER), 1, true);
+        assertTrue(policy.listVisibleDocuments(READER).isEmpty());
+        assertFalse(policy.mayReceiveGrant(READER, doc));
     }
 
     @Test

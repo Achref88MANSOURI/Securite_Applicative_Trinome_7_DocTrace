@@ -2,6 +2,7 @@ package com.doctrace.core.store;
 
 import com.doctrace.core.id.DocumentId;
 import com.doctrace.core.model.DocumentVersion;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -14,4 +15,7 @@ public interface DocumentCatalog {
     void add(DocumentVersion version);
 
     Optional<DocumentVersion> find(DocumentId documentId);
+
+    /** Snapshot of published catalogue entries. */
+    List<DocumentVersion> findAll();
 }

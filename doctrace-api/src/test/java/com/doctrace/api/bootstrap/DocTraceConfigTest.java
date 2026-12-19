@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.doctrace.core.id.UserId;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -63,6 +64,16 @@ class DocTraceConfigTest {
 
         assertEquals("doctrace-kek", config.kekAlias());
         assertEquals("doctrace-hmac", config.hmacAlias());
+        assertTrue(config.accountsFile().isEmpty());
+    }
+
+    @Test
+    void loadsServerSideAccountConfigurationPath() {
+        Path file = dir.resolve("accounts.txt").toAbsolutePath();
+        DocTraceConfig config = DocTraceConfig.from(name ->
+                DocTraceConfig.ACCOUNTS_FILE.equals(name) ? file.toString() : null);
+
+        assertEquals(file, config.accountsFile().orElseThrow());
     }
 
     @Test
@@ -107,6 +118,21 @@ class DocTraceConfigTest {
             assertThrows(NotConfiguredException.class, services::issue);
             assertThrows(NotConfiguredException.class, services::verification);
             assertThrows(NotConfiguredException.class, services::publication);
+        }
+    }
+
+    @Test
+    void servicesLoadAccountsFromTheServerConfigurationFile() throws Exception {
+        Map<String, String> props = keystoreProps();
+        Path accounts = dir.resolve("accounts.txt").toAbsolutePath();
+        Files.writeString(accounts, "oidc-subject-1|PUBLISHER,READER|4|true\n");
+        props.put(DocTraceConfig.ACCOUNTS_FILE, accounts.toString());
+
+        try (DocTraceServices services = DocTraceServices.build(DocTraceConfig.from(props::get),
+                java.time.Clock.systemUTC(), java.util.concurrent.Executors.defaultThreadFactory())) {
+            var account = services.accounts().find(new UserId("oidc-subject-1")).orElseThrow();
+            assertEquals(2, account.roles().size());
+            assertEquals(4, account.clearance().rank());
         }
     }
 }

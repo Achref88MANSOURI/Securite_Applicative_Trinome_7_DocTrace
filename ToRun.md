@@ -74,3 +74,29 @@ $env:JAVA_HOME = 'C:\Program Files\Eclipse Adoptium\jdk-25.0.5.10002-hotspot'
 $env:Path = "$env:JAVA_HOME\bin;$env:Path" 
 
 ```
+
+## 9. Frontend and secure demo setup
+
+Build the SPA, then point the existing Undertow static file handler at `frontend\dist` (or use the `FRONTEND` path rendered by the CI WildFly profile). Serve the SPA and `/api` from the same HTTPS WildFly origin:
+
+- `/` and `/login` serve the React application.
+- The sign-in button navigates to `/api/auth/login`; WildFly performs OIDC with Keycloak through `/auth`.
+- After authentication, the dashboard calls `/api/auth/me` and `/api/documents`.
+- Publishers can publish PDFs, manage explicit document grants, and download marked copies when a grant is active. Auditors can submit PDFs for verification.
+
+Set `OIDC_PROVIDER_URL` in the WildFly process to the realm URL exposed through the same public origin, for example `https://localhost:8443/auth/realms/doctrace`. Configure the Keycloak client `doctrace-web` as a public client with Standard Flow, PKCE S256, the HTTPS redirect URI `<origin>/api/*`, and the DocTrace realm roles. Do not enable the password/direct-grant flow.
+
+The demo requires server-managed account mappings. Set the WildFly JVM property `-Ddoctrace.accounts.file=<absolute path>` to a UTF-8 file in this format:
+
+```text
+# OIDC subject|ROLE[,ROLE...]|clearance (1-9)|active
+<publisher-subject>|PUBLISHER|5|true
+<reader-subject>|READER|3|true
+<auditor-subject>|AUDITOR|3|true
+```
+
+Use the OIDC `sub` value shown as the signed-in subject on the dashboard. Each mapping must agree with the roles configured for that user in Keycloak. Grant recipients must already have an active server mapping with `READER` or `PUBLISHER` and sufficient clearance. Browser input cannot assign roles or clearance.
+
+Also configure `doctrace.keystore.path` and `doctrace.keystore.passwordFile`; without the keys, publishing, download, and verification return service unavailable. The current scanner implementation is unavailable by default. For a local-only demo, `-Ddoctrace.dev.allowUnscannedUploads=true` enables publishing without antivirus scanning and emits a warning; never enable this for production.
+
+Account mappings come from the server file, but documents, grants, audit events, and distribution records are currently in-memory and are lost when WildFly restarts. This is a demo integration, not persistent production storage. The existing access policy still requires a publisher to explicitly grant access before anyone (including the owner) can download a marked copy.

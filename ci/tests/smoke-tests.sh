@@ -16,6 +16,7 @@ python3 -c 'import json,sys; assert json.load(open(sys.argv[1]))["name"]=="DocTr
 check "$(request "$BASE/sw.js")" 200 service_worker
 header '^Content-Type:.*(javascript|ecmascript)'
 check "$(request -H 'Accept: text/html' "$BASE/dashboard")" 200 spa; cmp "$T/index" "$T/body"
+check "$(request -H 'Accept: text/html' "$BASE/login")" 200 spa_login; cmp "$T/index" "$T/body"
 check "$(request -H 'Accept: text/html' "$BASE/nonexistent.js")" 404 missing_asset
 check "$(request "$HTTP/dashboard?probe=1")" 302 redirect; header '^Location: https://localhost:8443/dashboard\?probe=1'
 check "$(request -H 'X-Forwarded-Proto: https' "$HTTP/dashboard")" 302 spoofed_proxy

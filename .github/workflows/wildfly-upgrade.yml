@@ -16,10 +16,14 @@ concurrency:
   group: doctrace-upgrade-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  wildfly-upgrade-test:
+  versions:
     name: Test Candidate WildFly Version
     runs-on: ubuntu-26.04
     timeout-minutes: 25
+    outputs:
+      current: ${{ steps.check.outputs.current }}
+      candidate: ${{ steps.check.outputs.candidate }}
+      test: ${{ steps.check.outputs.test }}
 
     steps:
       - uses: actions/checkout@v7

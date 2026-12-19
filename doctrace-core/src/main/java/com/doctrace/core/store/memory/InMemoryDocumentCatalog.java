@@ -5,6 +5,7 @@ import com.doctrace.core.error.InvalidInputException;
 import com.doctrace.core.id.DocumentId;
 import com.doctrace.core.model.DocumentVersion;
 import com.doctrace.core.store.DocumentCatalog;
+import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
@@ -30,5 +31,10 @@ public final class InMemoryDocumentCatalog implements DocumentCatalog {
             return Optional.empty();
         }
         return Optional.ofNullable(entries.get(documentId));
+    }
+
+    @Override
+    public List<DocumentVersion> findAll() {
+        return List.copyOf(entries.values());
     }
 }

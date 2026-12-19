@@ -23,7 +23,7 @@ batch
 /subsystem=undertow/server=default-server/host=default-host/filter-ref=cache-control:add(predicate="not path-prefix(/api) and not path-prefix(/auth)")
 # Fallback ciblé sur une route SPA explicite; élargir après ajout de routes React.
 /subsystem=undertow/configuration=filter/rewrite=spa-route:add(target="/index.html",redirect=false)
-/subsystem=undertow/server=default-server/host=default-host/filter-ref=spa-route:add(predicate="secure and method(GET) and path(/dashboard) and contains(value=%{i,Accept},search=\"text/html\")")
+/subsystem=undertow/server=default-server/host=default-host/filter-ref=spa-route:add(predicate="secure and method(GET) and (path(/dashboard) or path(/login)) and contains(value=%{i,Accept},search=\"text/html\")")
 /subsystem=undertow/configuration=handler/file=acme-content:add(path="@ACME@",directory-listing=false,follow-symlink=false)
 /subsystem=undertow/server=default-server/host=default-host/location=\/.well-known\/acme-challenge:add(handler=acme-content)
 /socket-binding-group=standard-sockets/remote-destination-outbound-socket-binding=keycloak-backend:add(host=127.0.0.1,port=8180)

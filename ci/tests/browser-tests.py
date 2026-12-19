@@ -94,6 +94,14 @@ def run_browser_tests():
   with sync_playwright() as p:
     browser=p.chromium.launch()
     try:
+        login_context=browser.new_context()
+        login_page=login_context.new_page()
+        login_page.goto(BASE+'/login',wait_until='domcontentloaded')
+        login_page.get_by_role('heading',name='Welcome to DocTrace').wait_for()
+        require(login_page.get_by_role('link',name='Sign in with Keycloak').get_attribute('href')=='/api/auth/login',
+                'Login page must start the server-side OIDC flow')
+        login_context.close()
+        print('PASS login route and server-side OIDC entry point')
         # No ignore_https_errors; CI CA imported into NSS.
         secret=os.environ['CI_READER_TOTP_SECRET']
         check_negative_mfa(browser,secret)

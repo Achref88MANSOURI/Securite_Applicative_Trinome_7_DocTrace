@@ -12,6 +12,7 @@ import com.doctrace.api.verify.VerificationService;
 import com.doctrace.core.store.AccessGrants;
 import com.doctrace.core.store.AccountDirectory;
 import com.doctrace.core.store.AuditLog;
+import com.doctrace.core.store.DocumentCatalog;
 import com.doctrace.core.store.memory.InMemoryAccessGrants;
 import com.doctrace.core.store.memory.InMemoryAccountDirectory;
 import com.doctrace.core.store.memory.InMemoryAuditLog;
@@ -37,6 +38,9 @@ public final class DocTraceServices implements AutoCloseable {
     private final AccountDirectory accounts = new InMemoryAccountDirectory();
     private final AccessGrants grants = new InMemoryAccessGrants();
     private final AuditLog auditLog = new InMemoryAuditLog();
+    private final InMemoryDocumentCatalog catalog = new InMemoryDocumentCatalog();
+    private final Clock clock;
+    private final AccessPolicy accessPolicy;
     private final UserQuota quota;
     private final JobGate gate;
     private final boolean scanningSkipped;
@@ -46,11 +50,14 @@ public final class DocTraceServices implements AutoCloseable {
     private final PublicationService publication;
 
     private DocTraceServices(DocTraceConfig config, Clock clock, ThreadFactory threads) {
+        this.clock = clock;
         this.quota = new UserQuota(clock);
         this.gate = JobGate.standard(threads);
         this.scanningSkipped = config.allowUnscannedUploads();
         MalwareScanner scanner = scanningSkipped ? new DevSkipScanner() : new UnavailableScanner();
 
+        config.accountsFile().ifPresent(path -> AccountBootstrap.load(path).forEach(accounts::save));
+        this.accessPolicy = new AccessPolicy(accounts, grants, catalog, clock);
         KeyService keys = null;
         String reason = null;
         try {
@@ -65,17 +72,15 @@ public final class DocTraceServices implements AutoCloseable {
             this.publication = null;
             return;
         }
-        InMemoryDocumentCatalog catalog = new InMemoryDocumentCatalog();
         InMemoryEncryptedOriginalStore originals = new InMemoryEncryptedOriginalStore();
         InMemoryDistributionRegistry registry = new InMemoryDistributionRegistry();
-        AccessPolicy policy = new AccessPolicy(accounts, grants, catalog, clock);
         DocumentCipher cipher = new DocumentCipher(keys);
         DistributionProofs proofs = new DistributionProofs(keys);
         MarkSecrets markSecrets = new MarkSecrets(keys);
-        this.issue = new IssueService(policy, originals, registry, auditLog, cipher, proofs, markSecrets,
+        this.issue = new IssueService(accessPolicy, originals, registry, auditLog, cipher, proofs, markSecrets,
                 Marker.pdfWatermarker(), clock);
-        this.verification = new VerificationService(policy, registry, proofs, markSecrets, auditLog, clock);
-        this.publication = new PublicationService(policy, scanner, cipher, originals, catalog, auditLog, clock);
+        this.verification = new VerificationService(accessPolicy, registry, proofs, markSecrets, auditLog, clock);
+        this.publication = new PublicationService(accessPolicy, scanner, cipher, originals, catalog, auditLog, clock);
     }
 
     public static DocTraceServices build(DocTraceConfig config, Clock clock, ThreadFactory threads) {
@@ -102,13 +107,25 @@ public final class DocTraceServices implements AutoCloseable {
         return gate;
     }
 
-    /** Accounts and grants, until the administration and ACL endpoints exist. */
+    /** Server-configured account mappings. */
     public AccountDirectory accounts() {
         return accounts;
     }
 
     public AccessGrants grants() {
         return grants;
+    }
+
+    public DocumentCatalog catalog() {
+        return catalog;
+    }
+
+    public AccessPolicy accessPolicy() {
+        return accessPolicy;
+    }
+
+    public Clock clock() {
+        return clock;
     }
 
     public AuditLog auditLog() {
